@@ -45,7 +45,10 @@ The OneFileOS project spans both **Windows-style** and **Linux** standalone sing
 
 1. Download [`dist/Windows.html`](dist/Windows.html) (or clone this repository).
 2. Double-click the file to open it in any modern desktop browser (`Chrome`, `Edge`, `Firefox`).
-3. Everything runs **100% locally** inside that single HTML file—no server, no VMs, and no installation needed.
+3. Sign in with the default administrator account:
+   - **Username:** `Master`
+   - **Password:** `1234`
+4. Everything runs **100% locally** inside that single HTML file—no server, no VMs, and no installation needed. Session changes are persisted in your browser's `localStorage` and can be wiped anytime via **Settings → System → Recovery → Reset this PC**.
 
 ---
 
