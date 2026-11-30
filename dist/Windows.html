@@ -2539,6 +2539,7 @@ body.wm-drag iframe { pointer-events: none; }
 <div id="screen"></div>
 <noscript><p style="font:16px sans-serif;padding:40px">Windows Lab needs JavaScript. Please open this file in Chrome, Edge, Safari or Firefox.</p></noscript>
 <script>(function(){"use strict";
+const ONEFILE_META = {"repo":"MusabPalaz/OneFile-OS","branch":"main","file":"dist/Windows.html","builtAt":"2026-11-30T23:59:08.780Z","builtMs":1796083148780,"commit":"95d29ad"};
 // ===== src/js/00-util.js
 // ---------- small helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -12685,6 +12686,91 @@ async function adminDo(fn, parent) {
   if (!r) return undefined;
   return fn(makeToken(r.user, true));
 }
+function oneFileMeta() {
+  return typeof ONEFILE_META !== 'undefined'
+    ? ONEFILE_META
+    : { repo: 'MusabPalaz/OneFile-OS', branch: 'main', file: 'dist/Windows.html', builtAt: '', builtMs: 0, commit: '' };
+}
+
+async function checkOneFileUpdate() {
+  const m = oneFileMeta();
+  const repoUrl = `https://github.com/${m.repo}`;
+  const rawUrl = `https://raw.githubusercontent.com/${m.repo}/${m.branch}/${m.file}`;
+  RT.oneFileUpd = { checkedAt: Date.now(), state: 'checking', hasUpdate: false, repoUrl, rawUrl };
+  bus.emit('updates');
+
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(() => ctl && ctl.abort(), 10000);
+  try {
+    const api = `https://api.github.com/repos/${m.repo}/commits?path=${encodeURIComponent(m.file)}&sha=${encodeURIComponent(m.branch)}&per_page=1`;
+    const r = await fetch(api, {
+      signal: ctl ? ctl.signal : undefined,
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const arr = await r.json();
+    const top = Array.isArray(arr) ? arr[0] : null;
+    if (!top || !top.sha) throw new Error('No commit metadata returned');
+    const sha = String(top.sha).slice(0, 7);
+    const msg = String((top.commit && top.commit.message) || '').split('\n')[0];
+    const dateStr = (top.commit && ((top.commit.committer && top.commit.committer.date) || (top.commit.author && top.commit.author.date))) || '';
+    const remoteMs = Date.parse(dateStr) || 0;
+    const hasUpdate = !!(remoteMs && m.builtMs && remoteMs > m.builtMs + 120000);
+    RT.oneFileUpd = {
+      checkedAt: Date.now(),
+      state: hasUpdate ? 'available' : 'uptodate',
+      hasUpdate,
+      sha,
+      msg,
+      dateStr,
+      remoteMs,
+      commitUrl: top.html_url || repoUrl,
+      rawUrl,
+      repoUrl,
+    };
+  } catch (err) {
+    RT.oneFileUpd = {
+      checkedAt: Date.now(),
+      state: 'error',
+      hasUpdate: false,
+      error: (err && err.message) || 'Offline or GitHub unreachable',
+      rawUrl,
+      repoUrl,
+    };
+  } finally {
+    clearTimeout(timer);
+    bus.emit('updates');
+  }
+  return RT.oneFileUpd;
+}
+
+async function downloadOneFileUpdate(upd, parentWin) {
+  const m = oneFileMeta();
+  const rawUrl = (upd && upd.rawUrl) || `https://raw.githubusercontent.com/${m.repo}/${m.branch}/${m.file}`;
+  const repoUrl = (upd && upd.repoUrl) || `https://github.com/${m.repo}`;
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(() => ctl && ctl.abort(), 15000);
+  try {
+    const r = await fetch(rawUrl, { signal: ctl ? ctl.signal : undefined, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const html = await r.text();
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'Windows.html';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast({ app: 'Windows Update', icon: 'update', title: 'OneFileOS Update Downloaded', text: 'Replace your local Windows.html with the downloaded file to apply the update.' });
+  } catch (err) {
+    try { window.open(repoUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
+    if (parentWin && !parentWin.closed) infoBox(`Direct download failed (${(err && err.message) || 'network error'}). Opened GitHub repository in your browser instead.`, parentWin, 'OneFileOS Update');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function openSettingsWin(c) {
   const ex = existingWin('settings');
   if (ex) { const p = procByPid(c.pid); if (p) killProc(p.pid); restoreFromMin(ex); if (c.args !== undefined && c.args !== '') ex.nav(c.args); return ex; }
@@ -12924,9 +13010,23 @@ function openSettingsWin(c) {
         prog);
       for (const u of ST.upd.pending) main.appendChild(card('update', u.title, 'Pending restart'));
       for (const u of offer) main.appendChild(h('div', { class: 'card stack', dataset: { kb: u.kb } }, h('div', null, u.title), h('small', { class: 'muted' }, 'Pending download'), h('div', { class: 'prog' }, h('i'))));
+      const m = oneFileMeta();
+      const u = RT.oneFileUpd;
+      const buildLine = `Local build: ${m.builtAt ? fmtDT(m.builtMs, 'longdt') : 'Local dev'}${m.commit ? ' · ' + m.commit : ''}`;
+      let ofSub = `${buildLine}  —  Check GitHub (${m.repo}) for newer standalone Windows.html builds.`;
+      if (u && u.state === 'checking') ofSub = `${buildLine}  —  Checking GitHub for a newer Windows.html build...`;
+      else if (u && u.state === 'uptodate') ofSub = `${buildLine}  —  Up to date with GitHub (${u.sha}: ${u.msg})`;
+      else if (u && u.state === 'available') ofSub = `${buildLine}  —  Update available on GitHub (${u.sha}: ${u.msg})`;
+      else if (u && u.state === 'error') ofSub = `${buildLine}  —  Could not reach GitHub (${u.error}). Open repo manually to check.`;
+      const ofBtns = h('div', { class: 'row', style: { gap: '6px', flexShrink: 0 } },
+        h('button', { class: 'btn primary', type: 'button', disabled: !!(u && u.state === 'checking'), onclick: () => checkOneFileUpdate() }, (u && u.state === 'checking') ? 'Checking...' : 'Check GitHub'),
+        u && u.hasUpdate ? h('button', { class: 'btn', type: 'button', onclick: () => downloadOneFileUpdate(u, win) }, 'Download Windows.html') : null,
+        h('button', { class: 'btn', type: 'button', onclick: () => { try { window.open(`https://github.com/${m.repo}`, '_blank', 'noopener,noreferrer'); } catch (e) {} } }, 'GitHub ↗'));
       main.append(h('h3', null, 'More options'),
         card('calendar', 'Next quality update', `${nextPT}  —  Microsoft releases security updates on "Patch Tuesday", the second Tuesday of every month.`),
-        card('clock', 'Update history', null, null, () => win.nav('update/history')));
+        card('clock', 'Update history', null, null, () => win.nav('update/history')),
+        h('h3', null, 'OneFileOS (GitHub)'),
+        card(u && u.hasUpdate ? 'update' : 'globe', 'OneFileOS Standalone HTML Update', ofSub, ofBtns));
       async function check() { clear(prog).append(card('update', 'Checking for updates...', null, null)); await sleep(1800); checkForUpdates(); draw(); }
       async function installAll() {
         const ok = await adminDo(() => true, win); if (!ok) return;
@@ -14842,6 +14942,7 @@ const EDGE_LINKS = [
   ['Wikipedia', 'https://en.wikipedia.org/', 'explorer'],
   ['Bing ↗', 'https://www.bing.com/', 'search', true],
   ['Microsoft Learn ↗', 'https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/windows-commands', 'edge', true],
+  ['OneFileOS GitHub ↗', 'https://github.com/MusabPalaz/OneFile-OS', 'globe', true],
 ];
 // Searches don't show Bing/Google inside the frame: their pages need cookies and scripts that browsers
 // often block inside another page (it stays white). Edge builds its own results page instead:
