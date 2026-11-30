@@ -10,7 +10,7 @@ The OneFileOS project spans both **Windows-style** and **Linux** standalone sing
 
 ## Editions
 
-- **OneFileOS — Windows Lab** (`dist/Windows-Lab-v2.html`): Full Windows 11-style desktop environment featuring PowerShell/CMD, Windows Terminal, Registry, Event Viewer, Sysmon, Sysinternals-style utilities, Packet Tracer-style network topology builder, and Wireshark-style packet analysis.
+- **OneFileOS — Windows Lab** (`dist/Windows.html`): Full Windows 11-style desktop environment featuring PowerShell/CMD, Windows Terminal, Registry, Event Viewer, Sysmon, Sysinternals-style utilities, Packet Tracer-style network topology builder, and Wireshark-style packet analysis.
 - **OneFileOS — Linux Lab**: Companion standalone single-file Linux workstation edition for shell, networking, and system administration practice.
 
 ---
@@ -43,7 +43,7 @@ The OneFileOS project spans both **Windows-style** and **Linux** standalone sing
 
 ## Quick Start
 
-1. Download [`dist/Windows-Lab-v2.html`](dist/Windows-Lab-v2.html) (or clone this repository).
+1. Download [`dist/Windows.html`](dist/Windows.html) (or clone this repository).
 2. Double-click the file to open it in any modern desktop browser (`Chrome`, `Edge`, `Firefox`).
 3. Everything runs **100% locally** inside that single HTML file—no server, no VMs, and no installation needed.
 
@@ -54,7 +54,7 @@ The OneFileOS project spans both **Windows-style** and **Linux** standalone sing
 ```text
 .
 ├── dist/
-│   └── Windows-Lab-v2.html   # Standalone single-file OneFileOS Windows Lab
+│   └── Windows.html          # Standalone single-file OneFileOS Windows Lab
 ├── LICENSE                   # MIT License
 └── README.md
 ```
