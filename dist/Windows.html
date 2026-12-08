@@ -2557,7 +2557,7 @@ body.wm-drag iframe { pointer-events: none; }
 <div id="screen"></div>
 <noscript><p style="font:16px sans-serif;padding:40px">Windows Lab needs JavaScript. Please open this file in Chrome, Edge, Safari or Firefox.</p></noscript>
 <script>(function(){"use strict";
-const ONEFILE_META = {"repo":"MusabPalaz/OneFile-OS","branch":"main","file":"dist/Windows.html","builtAt":"2026-12-08T11:55:15.094Z","builtMs":1796730915094,"commit":"06bfb3d"};
+const ONEFILE_META = {"repo":"MusabPalaz/OneFile-OS","branch":"main","file":"dist/Windows.html","builtAt":"2026-12-08T22:00:41.160Z","builtMs":1796767241160,"commit":"a353597"};
 // ===== src/js/00-util.js
 // ---------- small helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -19765,29 +19765,31 @@ function ptShortPort(name) {
     .replace(/^GigabitEthernet/i, 'Gi')
     .replace(/^FastEthernet/i, 'Fa')
     .replace(/^Serial/i, 'Se')
-    .replace(/^Loopback/i, 'Lo');
+    .replace(/^Loopback/i, 'Lo')
+    .replace(/^Console$/i, 'Con0')
+    .replace(/^RS-232$/i, 'RS232');
 }
 
 // ===== 2) Device Models & SVG Artwork =====
 const PT_MODELS = {
   '2911': {
     kind: 'router', label: '2911', desc: '2911 ISR Router',
-    ports: ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'GigabitEthernet0/2', 'Serial0/1/0', 'Serial0/1/1'],
+    ports: ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'GigabitEthernet0/2', 'Serial0/1/0', 'Serial0/1/1', 'Console'],
   },
   'ISR4331': {
     kind: 'router', label: 'ISR4331', desc: 'ISR 4331 Router',
-    ports: ['GigabitEthernet0/0/0', 'GigabitEthernet0/0/1', 'GigabitEthernet0/0/2'],
+    ports: ['GigabitEthernet0/0/0', 'GigabitEthernet0/0/1', 'GigabitEthernet0/0/2', 'Console'],
   },
   '1941': {
     kind: 'router', label: '1941', desc: '1941 Router',
-    ports: ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'Serial0/0/0', 'Serial0/0/1'],
+    ports: ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'Serial0/0/0', 'Serial0/0/1', 'Console'],
   },
   '2960-24TT': {
     kind: 'switch', label: '2960-24TT', desc: '2960-24TT L2 Switch',
-    ports: [...Array.from({ length: 24 }, (_, i) => `FastEthernet0/${i + 1}`), 'GigabitEthernet0/1', 'GigabitEthernet0/2'],
+    ports: [...Array.from({ length: 24 }, (_, i) => `FastEthernet0/${i + 1}`), 'GigabitEthernet0/1', 'GigabitEthernet0/2', 'Console'],
   },
-  'PC-PT': { kind: 'pc', label: 'PC-PT', desc: 'Generic Desktop PC', ports: ['FastEthernet0'] },
-  'Laptop-PT': { kind: 'laptop', label: 'Laptop-PT', desc: 'Generic Laptop', ports: ['FastEthernet0'] },
+  'PC-PT': { kind: 'pc', label: 'PC-PT', desc: 'Generic Desktop PC', ports: ['FastEthernet0', 'RS-232'] },
+  'Laptop-PT': { kind: 'laptop', label: 'Laptop-PT', desc: 'Generic Laptop', ports: ['FastEthernet0', 'RS-232'] },
   'Server-PT': { kind: 'server', label: 'Server-PT', desc: 'Generic Server (DHCP/DNS/HTTP)', ports: ['FastEthernet0'] },
 };
 
@@ -19810,13 +19812,14 @@ function ptDeviceSvg(kind) {
 function ptMakePort(name, kind) {
   const isEnd = kind === 'pc' || kind === 'laptop' || kind === 'server';
   const isSwitch = kind === 'switch';
+  const isMgmt = /^(Console|RS-232)$/i.test(name);
   return {
     name,
-    up: isEnd || isSwitch, // routers default to shutdown; switches/PCs default to up
+    up: isEnd || isSwitch || isMgmt, // routers default to shutdown; switches/PCs/mgmt default to up
     ip: '',
     mask: '',
     helper: '',
-    mac: ptRandMac(),
+    mac: isMgmt ? '' : ptRandMac(),
     vlan: 1,
     mode: 'access', // 'access' | 'trunk'
     desc: '',
@@ -19888,12 +19891,21 @@ function ptPortObj(dev, portName) {
   return null;
 }
 function ptLinkUp(lab, link) {
-  if (!link) return false;
+  if (!link || link.cable === 'console') return false;
   const da = lab.devices.find(d => d.id === link.a);
   const db = lab.devices.find(d => d.id === link.b);
   if (!da || !db) return false;
   const pa = da.ports[link.pa], pb = db.ports[link.pb];
-  return !!(pa && pb && pa.up && pb.up);
+  if (!pa || !pb || !pa.up || !pb.up) return false;
+  if (/^(Console|RS-232)$/i.test(link.pa) || /^(Console|RS-232)$/i.test(link.pb)) return false;
+  return true;
+}
+function ptConsoleLinkUp(lab, link) {
+  if (!link || link.cable !== 'console') return false;
+  const da = lab.devices.find(d => d.id === link.a);
+  const db = lab.devices.find(d => d.id === link.b);
+  if (!da || !db) return false;
+  return !!(da.ports[link.pa] && db.ports[link.pb]);
 }
 function ptPortLineUp(lab, dev, portName) {
   const p = ptPortObj(dev, portName);
@@ -20293,9 +20305,9 @@ function ptPrimaryMac(dev) {
     return '';
   }
   if (dev.ports.FastEthernet0 && dev.ports.FastEthernet0.mac) return dev.ports.FastEthernet0.mac;
-  for (const p of Object.values(dev.ports)) if (p.up && p.ip && p.mac) return p.mac;
-  for (const p of Object.values(dev.ports)) if (p.up && p.mac) return p.mac;
-  for (const p of Object.values(dev.ports)) if (p.mac) return p.mac;
+  for (const p of Object.values(dev.ports)) if (!/^(Console|RS-232)$/i.test(p.name) && p.up && p.ip && p.mac) return p.mac;
+  for (const p of Object.values(dev.ports)) if (!/^(Console|RS-232)$/i.test(p.name) && p.up && p.mac) return p.mac;
+  for (const p of Object.values(dev.ports)) if (!/^(Console|RS-232)$/i.test(p.name) && p.mac) return p.mac;
   return '';
 }
 
@@ -20629,6 +20641,18 @@ function ptTracePacket(lab, srcDevId, dstIp, opts = {}) {
       if (!cur.arpTable[arpTargetIp]) {
         const srcMac = (srcPortObj && srcPortObj.mac) || ptGenMac();
         const vlan = (hit && hit.vlan > 1) ? hit.vlan : ((srcPortObj && srcPortObj.vlan > 1) ? srcPortObj.vlan : 0);
+        const l2Peers = ptL2Domain(lab, cur.id, route.outPort);
+        const floodMap = new Map();
+        for (const peer of l2Peers) {
+          if (peer.dev.id === cur.id) continue;
+          if (hit && peer.dev.id === hit.dev.id) continue;
+          if (!floodMap.has(peer.dev.id)) {
+            floodMap.set(peer.dev.id, {
+              devId: peer.dev.id, devName: peer.dev.name, portName: peer.portName, pathLinks: peer.pathLinks || [],
+            });
+          }
+        }
+        const floodPeers = [...floodMap.values()];
         const reqAe = {
           iface: 'Packet Tracer', device: cur.name, proto: 'ARP', l4Proto: 'ARP',
           srcIp: hopSrcIp, dstIp: arpTargetIp, srcMac, dstMac: 'FF-FF-FF-FF-FF-FF',
@@ -20639,6 +20663,7 @@ function ptTracePacket(lab, srcDevId, dstIp, opts = {}) {
           outPort: route.outPort,
           inPort: hit ? hit.portName : '-',
           pathLinks: hit ? (hit.pathLinks || []) : [],
+          floodPeers,
           info: `[${cur.name}] Who has ${arpTargetIp}? Tell ${hopSrcIp}${vlan > 1 ? ` (VLAN ${vlan})` : ''}`,
           payload: `ARP Request (Broadcast): ${cur.name} (${hopSrcIp}, ${srcMac}) asks Who has ${arpTargetIp}?`,
         };
@@ -20721,7 +20746,10 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
     if (!ae || !ae.srcDevId) return;
     const aDev = lab.devices.find(d => d.id === ae.srcDevId);
     if (!aDev) return;
-    const bDev = ae.dstDevId ? lab.devices.find(d => d.id === ae.dstDevId) : null;
+    const floodPeers = (!ae.isReply && Array.isArray(ae.floodPeers)) ? ae.floodPeers : [];
+    const rawBDev = ae.dstDevId ? lab.devices.find(d => d.id === ae.dstDevId) : null;
+    const fallbackPeer = (!rawBDev && floodPeers.length) ? floodPeers[0] : null;
+    const bDev = rawBDev || (fallbackPeer ? lab.devices.find(d => d.id === fallbackPeer.devId) : null);
     const pktId = pktSeq++;
     const isReply = !!ae.isReply;
     const phase = isReply ? 'ARP Reply' : 'ARP Request';
@@ -20729,8 +20757,8 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
     const v = Number(ae.vlan) > 1 ? Number(ae.vlan) : 1;
     const vTag = v > 1 ? ` (802.1Q VLAN ${v})` : '';
     const outPort = ae.outPort || '-';
-    const inPort = ae.inPort || '-';
-    const pLinks = ae.pathLinks || [];
+    const inPort = rawBDev ? (ae.inPort || '-') : (fallbackPeer ? fallbackPeer.portName : '-');
+    const pLinks = rawBDev ? (ae.pathLinks || []) : (fallbackPeer ? (fallbackPeer.pathLinks || []) : []);
     const summary = isReply ? `${ae.srcIp} is at ${ae.srcMac}` : `Who has ${ae.dstIp}? Tell ${ae.srcIp}`;
 
     const origOut = empty7();
@@ -20747,8 +20775,8 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
       ttlIn: 1, ttlOut: 1, srcIp: ae.srcIp || '0.0.0.0', dstIp: ae.dstIp || '0.0.0.0',
       inMacSrc: '-', inMacDst: '-', outMacSrc: ae.srcMac || '-', outMacDst: ae.dstMac || '-',
       vlan: v, routeStr: 'Local ARP Resolution',
-      inLayers: empty7(), outLayers: origOut, dropped: !isReply && !bDev,
-      dropReason: (!isReply && !bDev) ? `ARP timeout (no host for ${ae.dstIp})` : '',
+      inLayers: empty7(), outLayers: origOut, dropped: !isReply && !rawBDev && !pLinks.length,
+      dropReason: (!isReply && !rawBDev && !pLinks.length) ? `ARP timeout (no host for ${ae.dstIp})` : '',
       steps: [
         `1. Device ${aDev.name} creates ${phase}: ${summary}.`,
         `2. Layer 2 builds Ethernet II ${isReply ? 'Unicast' : 'Broadcast'} frame${vTag}: Src ${ae.srcMac}, Dst ${ae.dstMac}.`,
@@ -20769,22 +20797,40 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
       swInL[2] = `Ethernet II ${ae.srcMac} -> ${ae.dstMac} (VLAN ${v})`;
       swOutL[1] = `Port ${ptShortPort(swOutPort)}`;
       swOutL[2] = `Ethernet II ${ae.srcMac} -> ${ae.dstMac} (VLAN ${v})`;
+      let broadcastTargets = null;
+      if (!isReply && floodPeers.length) {
+        const bMap = new Map();
+        if (segOut && segOut.to) bMap.set(segOut.to, { fromDevId: sw.id, toDevId: segOut.to, isMatch: !!rawBDev });
+        for (const fp of floodPeers) {
+          for (const fpl of (fp.pathLinks || [])) {
+            if (fpl.from === sw.id && fpl.to !== segIn.from && !bMap.has(fpl.to)) {
+              bMap.set(fpl.to, { fromDevId: sw.id, toDevId: fpl.to, isMatch: false });
+            }
+          }
+        }
+        if (bMap.size > 1) broadcastTargets = [...bMap.values()];
+      }
       events.push({
         idx: events.length, _pktId: pktId, direction, phase, protocol: 'ARP', l4Proto: 'ARP',
         srcPort: 0, dstPort: 0, appSummary: summary, icmpType: 0, icmpCode: 0,
         devId: sw.id, devName: sw.name, devKind: sw.kind,
         inPort: swInPort, outPort: swOutPort, segFrom: sw.id, segTo: segOut.to,
+        broadcastTargets,
         ttlIn: 1, ttlOut: 1, srcIp: ae.srcIp || '0.0.0.0', dstIp: ae.dstIp || '0.0.0.0',
         inMacSrc: ae.srcMac || '-', inMacDst: ae.dstMac || '-', outMacSrc: ae.srcMac || '-', outMacDst: ae.dstMac || '-',
         vlan: v, routeStr: 'L2 Switching (ARP)',
         inLayers: swInL, outLayers: swOutL, dropped: false, dropReason: '',
         steps: [
           `1. ARP frame arrives at ${ptShortPort(swInPort)} (VLAN ${v}).`,
-          `2. Switch ${sw.name} learns Src MAC ${ae.srcMac} and ${isReply ? `forwards toward ${ptShortPort(swOutPort)}` : `floods broadcast out ${ptShortPort(swOutPort)}`}.`,
+          `2. Switch ${sw.name} learns Src MAC ${ae.srcMac} and ${isReply ? `forwards toward ${ptShortPort(swOutPort)}` : (broadcastTargets ? `floods broadcast frame across ${broadcastTargets.length} port(s)` : `floods broadcast out ${ptShortPort(swOutPort)}`)}.`,
         ],
       });
     }
 
+    const dropPeers = !isReply ? floodPeers.filter(fp => fp.devId !== bDev.id) : [];
+    const broadcastDrops = dropPeers.length
+      ? dropPeers.map(fp => ({ devId: fp.devId, devName: fp.devName, portName: fp.portName }))
+      : null;
     const dstInL = empty7();
     dstInL[1] = inPort !== '-' ? `Port ${ptShortPort(inPort)}` : '-';
     dstInL[2] = `Ethernet II ${ae.srcMac} -> ${ae.dstMac}${vTag}`;
@@ -20794,15 +20840,21 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
       srcPort: 0, dstPort: 0, appSummary: summary, icmpType: 0, icmpCode: 0,
       devId: bDev.id, devName: bDev.name, devKind: bDev.kind,
       inPort, outPort: '-', segFrom: null, segTo: null,
+      broadcastDrops,
       ttlIn: 1, ttlOut: 1, srcIp: ae.srcIp || '0.0.0.0', dstIp: ae.dstIp || '0.0.0.0',
       inMacSrc: ae.srcMac || '-', inMacDst: ae.dstMac || '-', outMacSrc: '-', outMacDst: '-',
       vlan: v, routeStr: 'Local Delivery',
-      inLayers: dstInL, outLayers: empty7(), dropped: false, dropReason: '',
-      steps: [
+      inLayers: dstInL, outLayers: empty7(), dropped: !rawBDev,
+      dropReason: !rawBDev ? `Target IP ${ae.dstIp} does not match ${bDev.name}` : '',
+      steps: !rawBDev ? [
+        `1. Broadcast ARP Request arrives on ${ptShortPort(inPort)}${vTag} at ${bDev.name}.`,
+        `2. Target IP ${ae.dstIp} does not match ${bDev.name} — frame discarded.`,
+      ] : [
         `1. Frame arrives on ${ptShortPort(inPort)}${vTag} at ${bDev.name}.`,
         isReply
           ? `2. ${bDev.name} updates its ARP cache: ${ae.srcIp} -> ${ae.srcMac}.`
           : `2. Target IP ${ae.dstIp} matches ${bDev.name}; prepares ARP Reply with MAC.`,
+        ...(broadcastDrops ? [`3. Non-target hosts (${broadcastDrops.map(d => d.devName).join(', ')}) discard broadcast ARP.`] : []),
       ],
     });
   }
@@ -21042,6 +21094,233 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
   return events;
 }
 
+function ptBuildDhcpPdu(lab, srcDev, r) {
+  const empty7 = () => ({ 7: null, 6: null, 5: null, 4: null, 3: null, 2: null, 1: null });
+  const linkPortOn = (link, devId) => (link.a === devId ? link.pa : link.pb);
+  const p0 = srcDev.ports.FastEthernet0 || Object.values(srcDev.ports)[0];
+  const cliMac = (p0 && p0.mac) || ptGenMac();
+  if (!r || !r.ok || !r.serverDev || !r.pathLinks || !r.pathLinks.length) {
+    const linkUp = p0 && ptPortLineUp(lab, srcDev, p0.name);
+    const l2Peers = linkUp ? ptL2Domain(lab, srcDev.id, p0.name).filter(pr => pr.dev.id !== srcDev.id) : [];
+    const peerMap = new Map();
+    for (const pr of l2Peers) if (!peerMap.has(pr.dev.id)) peerMap.set(pr.dev.id, pr);
+    const bPeers = [...peerMap.values()];
+    const firstPeer = bPeers[0] || null;
+    const pLinks = (firstPeer && firstPeer.pathLinks && firstPeer.pathLinks.length) ? firstPeer.pathLinks : [];
+    const errMsg = (r && r.msg) || 'No DHCP Server reachable';
+
+    if (firstPeer && pLinks.length >= 2) {
+      const evs = [];
+      const bSegs = [];
+      const outL = empty7();
+      outL[7] = 'DHCP Discover (Broadcast)';
+      outL[4] = 'UDP SrcPort:68 -> DstPort:67';
+      outL[3] = 'IPv4 0.0.0.0 -> 255.255.255.255 (TTL 128)';
+      outL[2] = `Ethernet II ${cliMac} -> FF-FF-FF-FF-FF-FF`;
+      outL[1] = `Port ${ptShortPort(p0.name)}`;
+      evs.push({
+        idx: 0, _pktId: 0, direction: 'Request', phase: 'DHCP Discover', protocol: 'DHCP', l4Proto: 'UDP',
+        srcPort: 68, dstPort: 67, appSummary: `DHCP Discover (Broadcast): ${errMsg}`,
+        icmpType: 0, icmpCode: 0, devId: srcDev.id, devName: srcDev.name, devKind: srcDev.kind,
+        inPort: '-', outPort: p0.name, segFrom: pLinks[0].from, segTo: pLinks[0].to,
+        ttlIn: 128, ttlOut: 128, srcIp: '0.0.0.0', dstIp: '255.255.255.255',
+        inMacSrc: '-', inMacDst: '-', outMacSrc: cliMac, outMacDst: 'FF-FF-FF-FF-FF-FF',
+        vlan: 1, routeStr: 'DHCP Broadcast', inLayers: empty7(), outLayers: outL, dropped: false, dropReason: '',
+        steps: [`1. ${srcDev.name} sends DHCP Discover broadcast out ${ptShortPort(p0.name)}.`],
+      });
+      bSegs.push({ from: pLinks[0].from, to: pLinks[0].to, phase: 'DHCP', proto: 'DHCP', colorMode: 'req' });
+
+      for (let i = 0; i < pLinks.length - 1; i++) {
+        const segIn = pLinks[i], segOut = pLinks[i + 1];
+        const sw = lab.devices.find(d => d.id === segIn.to);
+        if (!sw || sw.kind !== 'switch') continue;
+        const inP = linkPortOn(segIn.link, sw.id), outP = linkPortOn(segOut.link, sw.id);
+        const bMap = new Map();
+        for (const bp of bPeers) {
+          for (const pl of (bp.pathLinks || [])) {
+            if (pl.from === sw.id && pl.to !== segIn.from && !bMap.has(pl.to)) {
+              bMap.set(pl.to, { fromDevId: sw.id, toDevId: pl.to, isMatch: false });
+            }
+          }
+        }
+        const broadcastTargets = bMap.size > 1 ? [...bMap.values()] : null;
+        const swInL = empty7(), swOutL = empty7();
+        swInL[1] = `Port ${ptShortPort(inP)}`; swInL[2] = `Ethernet II ${cliMac} -> FF-FF-FF-FF-FF-FF`;
+        swOutL[1] = `Port ${ptShortPort(outP)}`; swOutL[2] = `Ethernet II ${cliMac} -> FF-FF-FF-FF-FF-FF`;
+        evs.push({
+          idx: evs.length, _pktId: 0, direction: 'Request', phase: 'DHCP Discover', protocol: 'DHCP', l4Proto: 'UDP',
+          srcPort: 68, dstPort: 67, appSummary: `DHCP Discover (Broadcast): ${errMsg}`,
+          icmpType: 0, icmpCode: 0, devId: sw.id, devName: sw.name, devKind: sw.kind,
+          inPort: inP, outPort: outP, segFrom: sw.id, segTo: segOut.to, broadcastTargets,
+          ttlIn: 128, ttlOut: 128, srcIp: '0.0.0.0', dstIp: '255.255.255.255',
+          inMacSrc: cliMac, inMacDst: 'FF-FF-FF-FF-FF-FF', outMacSrc: cliMac, outMacDst: 'FF-FF-FF-FF-FF-FF',
+          vlan: 1, routeStr: 'L2 Switching (DHCP Broadcast)', inLayers: swInL, outLayers: swOutL, dropped: false, dropReason: '',
+          steps: [`1. Switch ${sw.name} floods DHCP Discover broadcast across ${broadcastTargets ? broadcastTargets.length : 1} port(s).`],
+        });
+        const bList = broadcastTargets ? broadcastTargets.map(bt => ({ from: bt.fromDevId, to: bt.toDevId })) : null;
+        bSegs.push({
+          from: segOut.from, to: segOut.to, phase: 'DHCP', proto: 'DHCP', colorMode: 'req',
+          broadcast: bList, dropIds: i === pLinks.length - 2 ? bPeers.map(bp => bp.dev.id) : null,
+        });
+      }
+
+      const bDrops = bPeers.length > 1 ? bPeers.slice(1).map(bp => ({ devId: bp.dev.id, devName: bp.dev.name, portName: bp.portName })) : null;
+      const dstIn = empty7();
+      dstIn[1] = `Port ${ptShortPort(firstPeer.portName)}`; dstIn[2] = `Ethernet II ${cliMac} -> FF-FF-FF-FF-FF-FF`;
+      dstIn[3] = 'IPv4 0.0.0.0 -> 255.255.255.255'; dstIn[4] = 'UDP SrcPort:68 -> DstPort:67'; dstIn[7] = 'DHCP Discover';
+      evs.push({
+        idx: evs.length, _pktId: 0, direction: 'Request', phase: 'DHCP Discover', protocol: 'DHCP', l4Proto: 'UDP',
+        srcPort: 68, dstPort: 67, appSummary: `DHCP Discover failed: ${errMsg}`,
+        icmpType: 0, icmpCode: 0, devId: firstPeer.dev.id, devName: firstPeer.dev.name, devKind: firstPeer.dev.kind,
+        inPort: firstPeer.portName, outPort: '-', segFrom: null, segTo: null, broadcastDrops: bDrops,
+        ttlIn: 128, ttlOut: 128, srcIp: '0.0.0.0', dstIp: '255.255.255.255',
+        inMacSrc: cliMac, inMacDst: 'FF-FF-FF-FF-FF-FF', outMacSrc: '-', outMacDst: '-',
+        vlan: 1, routeStr: 'DHCP Broadcast', inLayers: dstIn, outLayers: empty7(), dropped: true, dropReason: errMsg,
+        steps: [`1. ${firstPeer.dev.name} receives DHCP Discover broadcast.`, `2. No DHCP Server active: ${errMsg}.`],
+      });
+      return {
+        ok: false, src: srcDev.name, dst: '255.255.255.255 (DHCP)', type: 'DHCP', baseType: 'DHCP',
+        hops: pLinks.length, msg: errMsg,
+        trace: { ok: false, hops: [], pathLinks: pLinks, dhcpSegs: bSegs, arpEvents: [], dhcpEvents: (r && r.dhcpEvents) || [], osiEvents: evs },
+        srcDevId: srcDev.id, dstIp: '255.255.255.255',
+      };
+    }
+
+    const outL = empty7();
+    outL[7] = 'DHCP Discover (Broadcast)';
+    outL[4] = 'UDP SrcPort:68 -> DstPort:67';
+    outL[3] = 'IPv4 0.0.0.0 -> 255.255.255.255 (TTL 128)';
+    outL[2] = `Ethernet II ${cliMac} -> FF-FF-FF-FF-FF-FF`;
+    outL[1] = p0 ? `Port ${ptShortPort(p0.name)}` : '-';
+    const ev = {
+      idx: 0, _pktId: 0, direction: 'Request', phase: 'DHCP Discover', protocol: 'DHCP', l4Proto: 'UDP',
+      srcPort: 68, dstPort: 67, appSummary: `DHCP Discover failed: ${errMsg}`,
+      icmpType: 0, icmpCode: 0, devId: srcDev.id, devName: srcDev.name, devKind: srcDev.kind,
+      inPort: '-', outPort: p0 ? p0.name : '-', segFrom: null, segTo: null,
+      ttlIn: 128, ttlOut: 128, srcIp: '0.0.0.0', dstIp: '255.255.255.255',
+      inMacSrc: '-', inMacDst: '-', outMacSrc: cliMac, outMacDst: 'FF-FF-FF-FF-FF-FF',
+      vlan: 1, routeStr: 'DHCP Broadcast', inLayers: empty7(), outLayers: outL,
+      dropped: true, dropReason: errMsg,
+      steps: [`1. ${srcDev.name} sends DHCP Discover.`, `2. Failed: ${errMsg}.`],
+    };
+    return {
+      ok: false, src: srcDev.name, dst: '255.255.255.255 (DHCP)', type: 'DHCP', baseType: 'DHCP',
+      hops: 0, msg: errMsg,
+      trace: { ok: false, hops: [], pathLinks: [], arpEvents: [], dhcpEvents: (r && r.dhcpEvents) || [], osiEvents: [ev] },
+      srcDevId: srcDev.id, dstIp: '255.255.255.255',
+    };
+  }
+
+  const srvDev = r.serverDev;
+  const srvIp = r.serverIp || ptPrimaryIp(srvDev) || '0.0.0.0';
+  const fwdLinks = r.pathLinks.slice();
+  const revLinks = fwdLinks.slice().reverse().map(l => ({ ...l, from: l.to, to: l.from }));
+  const events = [];
+  const segs = [];
+
+  const pushLeg = (pktId, direction, phase, fromD, toD, links, sIp, dIp, sp, dp, summary) => {
+    const outPort0 = links[0] ? linkPortOn(links[0].link, fromD.id) : '-';
+    const inPortLast = links[links.length - 1] ? linkPortOn(links[links.length - 1].link, toD.id) : '-';
+    const pFrom0 = ptPortObj(fromD, outPort0);
+    const pToLast = ptPortObj(toD, inPortLast);
+    const sMac0 = (pFrom0 && pFrom0.mac) || ptGenMac();
+    const dMac0 = (pToLast && pToLast.mac) || (/Offer|Discover|Request/i.test(phase) ? 'FF-FF-FF-FF-FF-FF' : ptGenMac());
+    const frameMacDst = /Discover|Offer|Request/i.test(phase) ? 'FF-FF-FF-FF-FF-FF' : dMac0;
+
+    const origOut = empty7();
+    origOut[7] = summary;
+    origOut[4] = `UDP SrcPort:${sp} -> DstPort:${dp}`;
+    origOut[3] = `IPv4 ${sIp} -> ${dIp} (TTL 128)`;
+    origOut[2] = `Ethernet II ${sMac0} -> ${frameMacDst}`;
+    origOut[1] = outPort0 !== '-' ? `Port ${ptShortPort(outPort0)}` : '-';
+    events.push({
+      idx: events.length, _pktId: pktId, direction, phase, protocol: 'DHCP', l4Proto: 'UDP',
+      srcPort: sp, dstPort: dp, appSummary: summary, icmpType: 0, icmpCode: 0,
+      devId: fromD.id, devName: fromD.name, devKind: fromD.kind,
+      inPort: '-', outPort: outPort0, segFrom: links[0].from, segTo: links[0].to,
+      ttlIn: 128, ttlOut: 128, srcIp: sIp, dstIp: dIp,
+      inMacSrc: '-', inMacDst: '-', outMacSrc: sMac0, outMacDst: frameMacDst,
+      vlan: 1, routeStr: 'DHCP UDP :67/68', inLayers: empty7(), outLayers: origOut,
+      dropped: false, dropReason: '',
+      steps: [`1. ${fromD.name} builds ${phase}: ${summary}.`, `2. UDP ${sp} -> ${dp}, transmitted out ${ptShortPort(outPort0)}.`],
+    });
+
+    for (let i = 0; i < links.length - 1; i++) {
+      const segIn = links[i], segOut = links[i + 1];
+      const mid = lab.devices.find(d => d.id === segIn.to);
+      if (!mid) continue;
+      const inP = linkPortOn(segIn.link, mid.id);
+      const outP = linkPortOn(segOut.link, mid.id);
+      const inL = empty7(), outL = empty7();
+      inL[1] = `Port ${ptShortPort(inP)}`; inL[2] = `Ethernet II ${sMac0} -> ${frameMacDst}`;
+      outL[1] = `Port ${ptShortPort(outP)}`; outL[2] = `Ethernet II ${sMac0} -> ${frameMacDst}`;
+      if (mid.kind !== 'switch') {
+        inL[3] = `IPv4 ${sIp} -> ${dIp} (TTL 128)`;
+        outL[3] = `IPv4 ${sIp} -> ${dIp} (TTL 127)`;
+      }
+      events.push({
+        idx: events.length, _pktId: pktId, direction, phase, protocol: 'DHCP', l4Proto: 'UDP',
+        srcPort: sp, dstPort: dp, appSummary: summary, icmpType: 0, icmpCode: 0,
+        devId: mid.id, devName: mid.name, devKind: mid.kind,
+        inPort: inP, outPort: outP, segFrom: mid.id, segTo: segOut.to,
+        ttlIn: 128, ttlOut: mid.kind === 'switch' ? 128 : 127, srcIp: sIp, dstIp: dIp,
+        inMacSrc: sMac0, inMacDst: frameMacDst, outMacSrc: sMac0, outMacDst: frameMacDst,
+        vlan: 1, routeStr: mid.kind === 'switch' ? 'L2 Switching (DHCP)' : 'DHCP Relay (ip helper-address)',
+        inLayers: inL, outLayers: outL, dropped: false, dropReason: '',
+        steps: [
+          mid.kind === 'switch'
+            ? `1. Switch ${mid.name} receives ${phase} on ${ptShortPort(inP)} and forwards out ${ptShortPort(outP)}.`
+            : `1. Router ${mid.name} relays ${phase} via ip helper-address out ${ptShortPort(outP)}.`,
+        ],
+      });
+    }
+
+    const dstIn = empty7();
+    dstIn[1] = inPortLast !== '-' ? `Port ${ptShortPort(inPortLast)}` : '-';
+    dstIn[2] = `Ethernet II ${sMac0} -> ${frameMacDst}`;
+    dstIn[3] = `IPv4 ${sIp} -> ${dIp} (TTL 128)`;
+    dstIn[4] = `UDP SrcPort:${sp} -> DstPort:${dp}`;
+    dstIn[7] = summary;
+    events.push({
+      idx: events.length, _pktId: pktId, direction, phase, protocol: 'DHCP', l4Proto: 'UDP',
+      srcPort: sp, dstPort: dp, appSummary: summary, icmpType: 0, icmpCode: 0,
+      devId: toD.id, devName: toD.name, devKind: toD.kind,
+      inPort: inPortLast, outPort: '-', segFrom: null, segTo: null,
+      ttlIn: 128, ttlOut: 128, srcIp: sIp, dstIp: dIp,
+      inMacSrc: sMac0, inMacDst: frameMacDst, outMacSrc: '-', outMacDst: '-',
+      vlan: 1, routeStr: 'Local Delivery', inLayers: dstIn, outLayers: empty7(),
+      dropped: false, dropReason: '',
+      steps: [`1. ${toD.name} receives ${phase} on ${ptShortPort(inPortLast)}: ${summary}.`],
+    });
+    const mode = direction === 'Response' ? 'reply' : 'req';
+    for (const l of links) segs.push({ from: l.from, to: l.to, phase: 'DHCP', proto: 'DHCP', colorMode: mode });
+  };
+
+  pushLeg(0, 'Request', 'DHCP Discover', srcDev, srvDev, fwdLinks, '0.0.0.0', '255.255.255.255', 68, 67, `DHCP Discover (Client MAC ${cliMac})`);
+  pushLeg(1, 'Response', 'DHCP Offer', srvDev, srcDev, revLinks, srvIp, '255.255.255.255', 67, 68, `DHCP Offer (${r.ip}, Mask ${r.mask}, GW ${r.gw || '-'})`);
+  pushLeg(2, 'Request', 'DHCP Request', srcDev, srvDev, fwdLinks, '0.0.0.0', '255.255.255.255', 68, 67, `DHCP Request (Requested ${r.ip}, Server ${srvIp})`);
+  pushLeg(3, 'Response', 'DHCP ACK', srvDev, srcDev, revLinks, srvIp, r.ip, 67, 68, `DHCP ACK (Assigned ${r.ip}/${maskBits(r.mask)})`);
+
+  const trace = {
+    ok: true,
+    srcIp: '0.0.0.0',
+    dstIp: srvIp,
+    targetDev: srvDev,
+    hops: [],
+    pathLinks: fwdLinks,
+    returnPathLinks: revLinks,
+    dhcpSegs: segs,
+    arpEvents: [],
+    dhcpEvents: r.dhcpEvents || [],
+    osiEvents: events,
+    rtt: Math.max(1, fwdLinks.length * 2),
+  };
+  return {
+    ok: true, src: srcDev.name, dst: `${srvDev.name} (${srvIp})`, type: 'DHCP', baseType: 'DHCP',
+    hops: fwdLinks.length, msg: `Assigned ${r.ip} from ${srvDev.name}`, trace, srcDevId: srcDev.id, dstIp: srvIp,
+  };
+}
+
 function ptTraceComplexPdu(lab, srcDevId, protocol, target) {
   const srcDev = lab.devices.find(d => d.id === srcDevId);
   if (!srcDev) return { ok: false, src: '?', dst: target || '', type: protocol, hops: 0, msg: 'Source device not found', trace: null };
@@ -21049,32 +21328,7 @@ function ptTraceComplexPdu(lab, srcDevId, protocol, target) {
 
   if (proto === 'DHCP') {
     const r = ptDhcpRequest(lab, srcDev, { silent: true });
-    const srvDev = r.serverDev;
-    if (!r.ok || !srvDev) {
-      return {
-        ok: false, src: srcDev.name, dst: '255.255.255.255 (DHCP)', type: 'DHCP',
-        hops: 0, msg: r.msg || 'No DHCP Server found',
-        trace: { ok: false, hops: [], pathLinks: [], arpEvents: [], dhcpEvents: r.dhcpEvents || [], osiEvents: [] },
-        srcDevId: srcDev.id, dstIp: '255.255.255.255',
-      };
-    }
-    const srvIp = r.serverIp || ptPrimaryIp(srvDev) || '0.0.0.0';
-    const links = r.pathLinks || [];
-    const trace = ptTracePacket(lab, srcDev.id, srvIp, {
-      skipArp: true,
-      protoMeta: {
-        protocol: 'DHCP', l4Proto: 'UDP', srcPort: 68, dstPort: 67,
-        reqPhase: 'DHCP Request', repPhase: 'DHCP Ack',
-        reqSummary: `DHCP Discover/Request (Client MAC ${(srcDev.ports.FastEthernet0 || {}).mac || '-'})`,
-        repSummary: `DHCP Offer/Ack (Assigned ${r.ip}, Mask ${r.mask}, GW ${r.gw || '-'})`,
-      },
-    });
-    trace.dhcpEvents = r.dhcpEvents || [];
-    if (!trace.pathLinks.length && links.length) trace.pathLinks = links;
-    return {
-      ok: true, src: srcDev.name, dst: `${srvDev.name} (${srvIp})`, type: 'DHCP',
-      hops: trace.hops.length, msg: `Assigned ${r.ip} from ${srvDev.name}`, trace, srcDevId: srcDev.id, dstIp: srvIp,
-    };
+    return ptBuildDhcpPdu(lab, srcDev, r);
   }
 
   if (proto === 'DNS') {
@@ -21348,6 +21602,8 @@ function ptDeserializeLab(raw, opts = {}) {
     d.loopbacks = d.loopbacks || {};
     d.dhcpServer = d.dhcpServer || { excluded: [], pools: [] };
     d.ospf = Object.assign({ pid: null, routerId: '', networks: [], passive: [], defaultOriginate: false }, d.ospf || {});
+    if ((d.kind === 'router' || d.kind === 'switch') && !d.ports.Console) d.ports.Console = ptMakePort('Console', d.kind);
+    if ((d.kind === 'pc' || d.kind === 'laptop') && !d.ports['RS-232']) d.ports['RS-232'] = ptMakePort('RS-232', d.kind);
     if (!opts.keepArp) d.arpTable = {};
     else d.arpTable = d.arpTable || {};
   }
@@ -21388,6 +21644,7 @@ function ptGenRunningConfig(lab, dev) {
     out.push('!');
   }
   for (const [pn, p] of Object.entries(dev.ports)) {
+    if (/^(Console|RS-232)$/i.test(pn)) continue;
     out.push(`interface ${pn}`);
     if (p.desc) out.push(` description ${p.desc}`);
     if (dev.kind === 'switch') {
@@ -21957,6 +22214,7 @@ function ptExecShowPing(lab, dev, cmd, args) {
   if (/^ip int(erface)? br/.test(s)) {
     out.push('Interface              IP-Address      OK? Method Status                Protocol');
     for (const [pn, p] of Object.entries(dev.ports)) {
+      if (/^(Console|RS-232)$/i.test(pn)) continue;
       const linkUp = ptPortLineUp(lab, dev, pn);
       const status = !p.up ? 'administratively down' : (linkUp ? 'up' : 'down');
       const proto = linkUp ? 'up' : 'down';
@@ -22668,6 +22926,7 @@ function openPacketTracer(c) {
       ui.animToken++;
       ui.animPkts = [];
       renderAnimLayer();
+      if (ui.pduInspectWin && !ui.pduInspectWin.closed && ui.pduInspectWin.__refresh) ui.pduInspectWin.__refresh();
     } else if (!ui.simState && lab.pdus.length && lab.pdus[0].trace) {
       startSimulationForPdu(lab.pdus[0]);
     }
@@ -22890,12 +23149,19 @@ function openPacketTracer(c) {
 
   // Cable Connection Helper
   function pickPortForCable(dev, cableType, clientX, clientY, cb) {
-    const freePorts = Object.values(dev.ports).filter(p => !ptFindLinkByPort(lab, dev.id, p.name) && (cableType !== 'serial' || /^Serial/i.test(p.name)));
+    const freePorts = Object.values(dev.ports).filter(p => {
+      if (ptFindLinkByPort(lab, dev.id, p.name)) return false;
+      if (cableType === 'console') return /^(Console|RS-232)$/i.test(p.name);
+      if (cableType === 'serial') return /^Serial/i.test(p.name);
+      if (cableType === 'straight' || cableType === 'cross') return !/^(Serial|Console|RS-232)$/i.test(p.name);
+      return !/^(Console|RS-232)$/i.test(p.name);
+    });
     if (!freePorts.length) return errBox(`No free compatible ports available on ${dev.name}.`, win, 'Packet Tracer');
     if (cableType === 'auto') {
       const pref = freePorts.find(p => !/^Serial/i.test(p.name)) || freePorts[0];
       return cb(pref.name);
     }
+    if (cableType === 'console' && freePorts.length === 1) return cb(freePorts[0].name);
     contextMenu(clientX, clientY, freePorts.map(p => ({ label: p.name, action: () => cb(p.name) })));
   }
 
@@ -22918,9 +23184,21 @@ function openPacketTracer(c) {
       const srcDev = lab.devices.find(d => d.id === ui.cableSrc.devId);
       const srcPort = ui.cableSrc.portName;
       pickPortForCable(dev, ui.cableType, e.clientX, e.clientY, dstPort => {
+        if (ui.cableType === 'console') {
+          const validConsole = (/^RS-232$/i.test(srcPort) && /^Console$/i.test(dstPort)) || (/^Console$/i.test(srcPort) && /^RS-232$/i.test(dstPort));
+          if (!validConsole) {
+            ui.cableSrc = null; ui.cablePos = null; renderCanvas();
+            return errBox('Console cable must connect a PC/Laptop RS-232 port to a Router/Switch Console port.', win, 'Packet Tracer');
+          }
+        }
         let actualCable = ui.cableType;
         if (actualCable === 'auto') {
-          if (/^Serial/i.test(srcPort) || /^Serial/i.test(dstPort)) actualCable = 'serial';
+          const srcSerial = /^Serial/i.test(srcPort), dstSerial = /^Serial/i.test(dstPort);
+          if (srcSerial !== dstSerial) {
+            ui.cableSrc = null; ui.cablePos = null; renderCanvas();
+            return errBox('Cannot mix Serial and Ethernet ports with auto-connect.', win, 'Packet Tracer');
+          }
+          if (srcSerial || dstSerial) actualCable = 'serial';
           else actualCable = srcDev.kind === dev.kind ? 'cross' : 'straight';
         }
         pushUndo();
@@ -23231,6 +23509,8 @@ function openPacketTracer(c) {
       pduRec,
       stepIdx: 0,
       playing: false,
+      stepping: false,
+      inFlight: null,
       maxStepIdx: 0,
       simPktRows,
       simHooks: simHooks ? { ...simHooks, finished: false } : null,
@@ -23245,12 +23525,14 @@ function openPacketTracer(c) {
     const evs = ui.simState.pduRec.trace.osiEvents;
     idx = clamp(idx, 0, evs.length - 1);
     ui.simState.stepIdx = idx;
+    ui.simState.inFlight = null;
+    ui.simState.stepping = false;
     const ev = evs[idx];
     const lbl = pktLabelFor(ev, ui.simState.pduRec);
     const isRep = ev.direction === 'Response' || /Reply|Response|200 OK|Offer|Ack/i.test(ev.phase || '');
     const d = lab.devices.find(x => x.id === ev.devId);
     if (d) {
-      ui.animPkts = [{
+      const pkts = [{
         x: d.x, y: d.y - 18,
         anchorDevId: d.id, offsetY: -18,
         phase: lbl,
@@ -23260,12 +23542,30 @@ function openPacketTracer(c) {
         pduRec: ui.simState.pduRec,
         evIdx: idx,
       }];
+      if (ev.broadcastDrops && ev.broadcastDrops.length) {
+        for (const bdInfo of ev.broadcastDrops) {
+          const bd = lab.devices.find(x => x.id === bdInfo.devId);
+          if (bd) {
+            pkts.push({
+              x: bd.x, y: bd.y - 18,
+              anchorDevId: bd.id, offsetY: -18,
+              phase: lbl,
+              proto: lbl,
+              ok: false,
+              dropped: true,
+              pduRec: ui.simState.pduRec,
+              evIdx: idx,
+            });
+          }
+        }
+      }
+      ui.animPkts = pkts;
       renderAnimLayer();
     }
     syncSimPduRows(idx, false);
-    if (fromStep && ui.simState.simHooks && !ui.simState.simHooks.finished && idx > ui.simState.maxStepIdx) {
-      const prevMax = ui.simState.maxStepIdx;
-      ui.simState.maxStepIdx = idx;
+    const prevMax = ui.simState.maxStepIdx || 0;
+    if (fromStep && idx > prevMax) ui.simState.maxStepIdx = idx;
+    if (fromStep && ui.simState.simHooks && !ui.simState.simHooks.finished && idx > prevMax) {
       const hooks = ui.simState.simHooks;
       if (typeof hooks.onStep === 'function') {
         for (let k = prevMax + 1; k <= idx; k++) {
@@ -23282,54 +23582,111 @@ function openPacketTracer(c) {
 
   async function simStep(delta) {
     if (!ui.simState) return;
-    const evs = ui.simState.pduRec.trace.osiEvents;
-    const nextIdx = clamp(ui.simState.stepIdx + delta, 0, evs.length - 1);
-    if (nextIdx === ui.simState.stepIdx) return;
-    if (delta > 0) {
-      const curEv = evs[ui.simState.stepIdx];
-      const nextEv = evs[nextIdx];
+    const st = ui.simState;
+    const evs = st.pduRec.trace.osiEvents;
+    if (delta < 0) {
+      const wasInFlight = !!st.inFlight;
+      st.inFlight = null;
+      st.stepping = false;
+      ui.animToken++;
+      const prevIdx = wasInFlight ? st.stepIdx : clamp(st.stepIdx + delta, 0, evs.length - 1);
+      if (wasInFlight || prevIdx !== st.stepIdx) placeSimPacketAt(prevIdx, false);
+      return;
+    }
+    if (st.stepping) return;
+    const resume = st.inFlight && st.inFlight.fromIdx === st.stepIdx;
+    const nextIdx = resume ? st.inFlight.toIdx : clamp(st.stepIdx + delta, 0, evs.length - 1);
+    if (nextIdx === st.stepIdx) return;
+
+    const curEv = evs[st.stepIdx];
+    const nextEv = evs[nextIdx];
+    let pkts = null;
+    let startFrame = 0;
+    if (resume) {
+      pkts = st.inFlight.pkts;
+      startFrame = Math.min(18, (st.inFlight.frame || 0) + 1);
+    } else {
       const a = lab.devices.find(d => d.id === curEv.devId);
       const b = lab.devices.find(d => d.id === nextEv.devId);
       const samePacket = curEv._pktId != null && curEv._pktId === nextEv._pktId;
-      const directLink = a && b && a !== b && lab.links.some(l => (l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id));
-      if (samePacket && directLink) {
-        const tok = ++ui.animToken;
-        const lbl = pktLabelFor(curEv, ui.simState.pduRec);
-        const isRep = curEv.direction === 'Response' || /Reply|Response|200 OK|Offer|Ack/i.test(curEv.phase || '');
-        const pkt = {
-          x: a.x, y: a.y,
-          fromDevId: a.id, toDevId: b.id, progress: 0,
-          phase: lbl,
-          proto: lbl,
-          ok: isRep ? 'reply' : true,
-          dropped: false, pduRec: ui.simState.pduRec, evIdx: ui.simState.stepIdx,
-        };
-        ui.animPkts = [pkt];
-        const stepMs = Math.max(10, Math.round(48 / ui.speed));
-        for (let t = 0; t <= 18; t++) {
-          if (win.closed || tok !== ui.animToken || !ui.simState) return;
-          pkt.progress = t / 18;
-          pkt.x = a.x + (b.x - a.x) * pkt.progress;
-          pkt.y = a.y + (b.y - a.y) * pkt.progress;
-          renderAnimLayer();
-          await sleep(stepMs);
+      const lbl = pktLabelFor(curEv, st.pduRec);
+      const isRep = curEv.direction === 'Response' || /Reply|Response|200 OK|Offer|Ack/i.test(curEv.phase || '');
+      if (samePacket && curEv.broadcastTargets && curEv.broadcastTargets.length > 1) {
+        pkts = [];
+        for (const bt of curEv.broadcastTargets) {
+          const fa = lab.devices.find(d => d.id === bt.fromDevId);
+          const fb = lab.devices.find(d => d.id === bt.toDevId);
+          if (fa && fb) {
+            pkts.push({
+              x: fa.x, y: fa.y, fromDevId: fa.id, toDevId: fb.id, progress: 0,
+              phase: lbl, proto: lbl, ok: isRep ? 'reply' : true, dropped: false, pduRec: st.pduRec, evIdx: st.stepIdx,
+            });
+          }
+        }
+      } else {
+        const directLink = a && b && a !== b && lab.links.some(l => (l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id));
+        if (samePacket && directLink) {
+          pkts = [{
+            x: a.x, y: a.y, fromDevId: a.id, toDevId: b.id, progress: 0,
+            phase: lbl, proto: lbl, ok: isRep ? 'reply' : true, dropped: false, pduRec: st.pduRec, evIdx: st.stepIdx,
+          }];
         }
       }
     }
-    placeSimPacketAt(nextIdx, delta > 0);
+
+    if (pkts && pkts.length) {
+      const tok = ++ui.animToken;
+      st.stepping = true;
+      st.inFlight = { fromIdx: st.stepIdx, toIdx: nextIdx, frame: startFrame, totalFrames: 18, pkts };
+      const stepMs = Math.max(10, Math.round(48 / ui.speed));
+      for (let f = startFrame; f <= 18; f++) {
+        if (win.closed || tok !== ui.animToken || ui.simState !== st) {
+          st.stepping = false;
+          return;
+        }
+        st.inFlight.frame = f;
+        for (const pkt of pkts) {
+          pkt.progress = f / 18;
+          const fa = lab.devices.find(d => d.id === pkt.fromDevId);
+          const fb = lab.devices.find(d => d.id === pkt.toDevId);
+          if (fa && fb) {
+            pkt.x = fa.x + (fb.x - fa.x) * pkt.progress;
+            pkt.y = fa.y + (fb.y - fa.y) * pkt.progress;
+          }
+        }
+        ui.animPkts = pkts;
+        renderAnimLayer();
+        await sleep(stepMs);
+      }
+      if (win.closed || tok !== ui.animToken || ui.simState !== st) {
+        st.stepping = false;
+        return;
+      }
+      st.inFlight = null;
+      st.stepping = false;
+    }
+    placeSimPacketAt(nextIdx, true);
   }
 
   async function simPlayToggle() {
     if (!ui.simState) return;
-    ui.simState.playing = !ui.simState.playing;
+    const st = ui.simState;
+    if (st.playing) {
+      st.playing = false;
+      st.stepping = false;
+      ui.animToken++;
+      renderSimBar();
+      return;
+    }
+    st.playing = true;
     renderSimBar();
-    const evs = ui.simState.pduRec.trace.osiEvents;
-    while (ui.simState && ui.simState.playing && !win.closed && ui.simState.stepIdx < evs.length - 1) {
+    const evs = st.pduRec.trace.osiEvents;
+    while (ui.simState === st && st.playing && !win.closed && (st.inFlight || st.stepIdx < evs.length - 1)) {
       await simStep(1);
-      if (!ui.simState || !ui.simState.playing || win.closed) break;
+      if (ui.simState !== st || !st.playing || win.closed) break;
       await sleep(Math.round(700 / ui.speed));
     }
-    if (ui.simState) { ui.simState.playing = false; renderSimBar(); }
+    if (ui.simState === st) { st.playing = false; renderSimBar(); }
   }
 
   function renderSimBar() {
@@ -23344,13 +23701,14 @@ function openPacketTracer(c) {
     const evs = st.pduRec.trace.osiEvents;
     const ev = evs[st.stepIdx];
     const roundInfo = ev._roundCount > 1 ? ` [Ping ${ev._round + 1}/${ev._roundCount}]` : '';
+    const midNote = (st.inFlight && !st.playing) ? ' · (Paused mid-link)' : '';
     simBar.append(
-      h('button', { class: 'btn sm', title: 'Reset to first hop', onclick: () => { st.playing = false; placeSimPacketAt(0, false); } }, '|◀'),
-      h('button', { class: 'btn sm', disabled: st.stepIdx <= 0, onclick: () => { st.playing = false; simStep(-1); } }, '◀ Prev'),
-      h('button', { class: 'btn sm primary', disabled: st.stepIdx >= evs.length - 1, onclick: () => { st.playing = false; simStep(1); } }, 'Step ▶'),
+      h('button', { class: 'btn sm', title: 'Reset to first hop', onclick: () => { st.playing = false; st.inFlight = null; st.stepping = false; ui.animToken++; placeSimPacketAt(0, false); } }, '|◀'),
+      h('button', { class: 'btn sm', disabled: st.stepIdx <= 0 && !st.inFlight, onclick: () => { st.playing = false; simStep(-1); } }, '◀ Prev'),
+      h('button', { class: 'btn sm primary', disabled: st.stepIdx >= evs.length - 1 && !st.inFlight, onclick: () => { st.playing = false; simStep(1); } }, 'Step ▶'),
       h('button', { class: 'btn sm', onclick: simPlayToggle }, st.playing ? '⏸ Pause' : '▶ Play'),
       h('button', { class: 'btn sm', onclick: () => openPduInspector(st.pduRec, st.stepIdx) }, 'Inspect OSI'),
-      h('span', { class: 'pt-sim-info' }, `Event ${st.stepIdx + 1}/${evs.length}: ${ev.devName} · ${ev.phase}${ev.dropped ? ' (DROPPED)' : ''}${roundInfo}`));
+      h('span', { class: 'pt-sim-info' }, `Event ${st.stepIdx + 1}/${evs.length}: ${ev.devName} · ${ev.phase}${ev.dropped ? ' (DROPPED)' : ''}${roundInfo}${midNote}`));
   }
 
   async function animatePacketTrace(res, pduRec) {
@@ -23360,8 +23718,25 @@ function openPacketTracer(c) {
       const list = [];
       for (const h of (hopList || [])) {
         for (const ae of (h.arpEvents || [])) {
-          for (const l of (ae.pathLinks || [])) {
-            list.push({ from: l.from, to: l.to, phase: 'ARP', proto: 'ARP', colorMode: ae.isReply ? 'reply' : 'req' });
+          const fps = !ae.isReply ? (ae.floodPeers || []) : [];
+          for (let li = 0; li < (ae.pathLinks || []).length; li++) {
+            const l = ae.pathLinks[li];
+            const dstNd = lab.devices.find(d => d.id === l.from);
+            let bcast = null, bDrops = null;
+            if (!ae.isReply && dstNd && dstNd.kind === 'switch' && fps.length) {
+              const bSet = new Map();
+              bSet.set(l.to, { from: l.from, to: l.to });
+              for (const fp of fps) {
+                for (const fpl of (fp.pathLinks || [])) {
+                  if (fpl.from === l.from && !bSet.has(fpl.to)) bSet.set(fpl.to, { from: fpl.from, to: fpl.to });
+                }
+              }
+              if (bSet.size > 1) {
+                bcast = [...bSet.values()];
+                if (li === ae.pathLinks.length - 1) bDrops = fps.map(fp => fp.devId);
+              }
+            }
+            list.push({ from: l.from, to: l.to, phase: 'ARP', proto: 'ARP', colorMode: ae.isReply ? 'reply' : 'req', broadcast: bcast, dropIds: bDrops });
           }
         }
         for (const s of (h.pathLinks || [])) {
@@ -23376,7 +23751,9 @@ function openPacketTracer(c) {
       return list;
     };
     let segs = [];
-    if (Array.isArray(res.hops) && res.hops.length) {
+    if (Array.isArray(res.dhcpSegs) && res.dhcpSegs.length) {
+      segs = res.dhcpSegs.slice();
+    } else if (Array.isArray(res.hops) && res.hops.length) {
       segs.push(...pushHopSegs(res.hops, 'req'));
       if (res.ok && Array.isArray(res.returnHops) && res.returnHops.length) {
         segs.push(...pushHopSegs(res.returnHops, 'reply'));
@@ -23405,43 +23782,62 @@ function openPacketTracer(c) {
 
     const tok = ++ui.animToken;
     const evs = res.osiEvents || [];
-    const pkt = { x: 0, y: 0, phase: mainProto, proto: mainProto, ok: true, dropped: false, pduRec, evIdx: 0 };
-    ui.animPkts = [pkt];
     const stepMs = Math.max(10, Math.round(64 / ui.speed));
     const dwellMs = Math.max(60, Math.round(480 / ui.speed));
+    let lastPkt = null;
 
     for (let si = 0; si < segs.length; si++) {
       const seg = segs[si];
-      const a = lab.devices.find(d => d.id === seg.from);
-      const b = lab.devices.find(d => d.id === seg.to);
-      if (!a || !b) continue;
-      pkt.fromDevId = a.id;
-      pkt.toDevId = b.id;
-      pkt.progress = 0;
-      pkt.phase = seg.phase;
-      pkt.proto = seg.proto;
-      pkt.ok = seg.colorMode === 'reply' ? 'reply' : true;
-      const matchEv = evs.findIndex(e => e.devId === a.id && pktLabelFor(e, pduRec) === seg.proto);
-      if (matchEv >= 0) pkt.evIdx = matchEv;
+      const legs = (seg.broadcast && seg.broadcast.length > 1) ? seg.broadcast : [{ from: seg.from, to: seg.to }];
+      const movePkts = [];
+      for (const lg of legs) {
+        const a = lab.devices.find(d => d.id === lg.from);
+        const b = lab.devices.find(d => d.id === lg.to);
+        if (!a || !b) continue;
+        const matchEv = evs.findIndex(e => e.devId === a.id && pktLabelFor(e, pduRec) === seg.proto);
+        movePkts.push({
+          x: a.x, y: a.y, fromDevId: a.id, toDevId: b.id, progress: 0,
+          phase: seg.phase, proto: seg.proto,
+          ok: seg.colorMode === 'reply' ? 'reply' : true,
+          dropped: false, pduRec, evIdx: matchEv >= 0 ? matchEv : 0,
+        });
+      }
+      if (!movePkts.length) continue;
+      lastPkt = movePkts[0];
+      ui.animPkts = movePkts;
 
       for (let t = 0; t <= 24; t++) {
         if (win.closed || tok !== ui.animToken) return;
-        pkt.progress = t / 24;
-        pkt.x = a.x + (b.x - a.x) * pkt.progress;
-        pkt.y = a.y + (b.y - a.y) * pkt.progress;
+        const prog = t / 24;
+        for (const mp of movePkts) {
+          mp.progress = prog;
+          const fa = lab.devices.find(d => d.id === mp.fromDevId);
+          const fb = lab.devices.find(d => d.id === mp.toDevId);
+          if (fa && fb) {
+            mp.x = fa.x + (fb.x - fa.x) * prog;
+            mp.y = fa.y + (fb.y - fa.y) * prog;
+          }
+        }
         renderAnimLayer();
         await sleep(stepMs);
       }
       if (win.closed || tok !== ui.animToken) return;
+      if (seg.dropIds && seg.dropIds.length) {
+        for (const mp of movePkts) {
+          if (seg.dropIds.includes(mp.toDevId)) { mp.dropped = true; mp.ok = false; }
+        }
+        renderAnimLayer();
+      }
       await sleep(dwellMs);
     }
 
-    if (!res.ok) {
-      pkt.phase = mainProto;
-      pkt.proto = mainProto;
-      pkt.ok = false;
-      pkt.dropped = true;
-      pkt.evIdx = Math.max(0, evs.length - 1);
+    if (!res.ok && lastPkt) {
+      lastPkt.phase = mainProto;
+      lastPkt.proto = mainProto;
+      lastPkt.ok = false;
+      lastPkt.dropped = true;
+      lastPkt.evIdx = Math.max(0, evs.length - 1);
+      ui.animPkts = [lastPkt];
       renderAnimLayer();
       await sleep(Math.round(1300 / ui.speed));
     }
@@ -23494,7 +23890,11 @@ function openPacketTracer(c) {
       ui.pduInspectWin.close();
     }
     const evs = pduRec.trace.osiEvents;
-    let curIdx = clamp(startIdx, 0, evs.length - 1);
+    const isLiveSim = () => !!(ui.simMode && ui.simState && ui.simState.pduRec === pduRec);
+    const maxVisibleIdx = () => isLiveSim()
+      ? clamp(Math.max(ui.simState.maxStepIdx || 0, ui.simState.stepIdx || 0), 0, evs.length - 1)
+      : (evs.length - 1);
+    let curIdx = clamp(startIdx, 0, maxVisibleIdx());
     let curTab = 'osi'; // 'osi' | 'pdu'
     let selLayer = 3;
 
@@ -23515,32 +23915,37 @@ function openPacketTracer(c) {
     dw.body.appendChild(h('div', { class: 'pt-dlg' }, hopBar, tabBar, body));
 
     function drawAll() {
+      const maxVis = maxVisibleIdx();
+      curIdx = clamp(curIdx, 0, maxVis);
       const ev = evs[curIdx];
       dw.setTitle(`PDU Information at ${ev.devName} — ${pduRec.src} → ${pduRec.dst}`);
 
-      // Top hop stepper + clickable hop chips
+      // Top hop stepper + clickable hop chips (scoped to reached hops in Simulation Mode)
       clear(hopBar);
       const navRow = h('div', { class: 'row', style: { gap: '6px' } },
         h('button', { class: 'btn sm', disabled: curIdx <= 0, onclick: () => { curIdx--; drawAll(); } }, '◀ Prev Device'),
-        h('button', { class: 'btn sm', disabled: curIdx >= evs.length - 1, onclick: () => { curIdx++; drawAll(); } }, 'Next Device ▶'),
+        h('button', { class: 'btn sm', disabled: curIdx >= maxVis, onclick: () => { curIdx++; drawAll(); } }, 'Next Device ▶'),
         h('span', { class: 'pt-pill ' + (ev.dropped ? 'fail' : 'ok') }, `${ev.phase}${ev.dropped ? ' (Dropped)' : ''}`),
         h('b', null, `${ev.devName} (${ev.devKind.toUpperCase()})`),
         h('button', {
           class: 'btn sm',
           style: { marginLeft: 'auto' },
-          title: 'Inspect all hops of this PDU in Wireshark',
+          title: 'Inspect reached hops of this PDU in Wireshark',
           onclick: () => {
-            const pkts = ptTraceToWsPackets(pduRec.trace, pduRec);
+            const tr = maxVis < evs.length - 1 ? { ...pduRec.trace, osiEvents: evs.slice(0, maxVis + 1) } : pduRec.trace;
+            const pkts = ptTraceToWsPackets(tr, pduRec);
             pkts.forEach((pk, idx) => { pk.no = idx + 1; pk.ts = Date.now() + idx * 4; });
             launchApp('wireshark', { packets: pkts, title: `${pduRec.type || 'PDU'}: ${pduRec.src} → ${pduRec.dst}` });
           },
         }, '🦈 Wireshark'),
-        h('span', { class: 'small muted' }, `Hop ${curIdx + 1} of ${evs.length}`));
+        h('span', { class: 'small muted' }, `Hop ${curIdx + 1} of ${maxVis + 1}`));
       const strip = h('div', { class: 'pt-hop-strip' });
-      evs.forEach((item, i) => {
-        const cls = ['pt-hop-chip', i === curIdx ? 'on' : '', item.phase === 'Echo Reply' ? 'rep' : '', item.dropped ? 'drop' : ''].filter(Boolean).join(' ');
+      for (let i = 0; i <= maxVis; i++) {
+        const item = evs[i];
+        const isRepChip = item.direction === 'Response' || /Reply|Response|200 OK|Offer|Ack/i.test(item.phase || '');
+        const cls = ['pt-hop-chip', i === curIdx ? 'on' : '', isRepChip ? 'rep' : '', item.dropped ? 'drop' : ''].filter(Boolean).join(' ');
         strip.appendChild(h('button', { class: cls, onclick: () => { curIdx = i; drawAll(); } }, `${i + 1}. ${item.devName}`));
-      });
+      }
       hopBar.append(navRow, strip);
 
       // Tabs
@@ -23640,7 +24045,8 @@ function openPacketTracer(c) {
       }
     }
 
-    dw.__setIdx = idx => { curIdx = clamp(idx, 0, evs.length - 1); drawAll(); };
+    dw.__setIdx = idx => { curIdx = clamp(idx, 0, maxVisibleIdx()); drawAll(); };
+    dw.__refresh = () => drawAll();
     drawAll();
   }
 
@@ -23701,7 +24107,10 @@ function openPacketTracer(c) {
       const stroke = (p.dropped || p.ok === false) ? '#991b1b'
         : p.proto === 'ARP' ? (p.ok === 'reply' ? '#0369a1' : '#5b21b6')
         : (p.ok === 'reply' ? '#166534' : '#854d0e');
-      g.innerHTML = `<rect width="26" height="17" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/><path d="M1.5 1.5l11.5 8 11.5-8" fill="none" stroke="${stroke}" stroke-width="1.4"/><text x="13" y="-4" text-anchor="middle" font-size="9.5" font-weight="700" fill="${stroke}">${p.phase || 'ICMP'}</text>`;
+      const dropMark = (p.dropped || p.ok === false)
+        ? '<text x="22" y="14" text-anchor="middle" font-size="10" font-weight="900" fill="#991b1b">✕</text>'
+        : '';
+      g.innerHTML = `<rect width="26" height="17" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/><path d="M1.5 1.5l11.5 8 11.5-8" fill="none" stroke="${stroke}" stroke-width="1.4"/>${dropMark}<text x="13" y="-4" text-anchor="middle" font-size="9.5" font-weight="700" fill="${stroke}">${p.phase || 'ICMP'}</text>`;
       if (p.pduRec) {
         g.addEventListener('pointerdown', e => { e.stopPropagation(); openPduInspector(p.pduRec, p.evIdx || 0); });
       }
@@ -23723,7 +24132,9 @@ function openPacketTracer(c) {
       const da = lab.devices.find(d => d.id === l.a), db = lab.devices.find(d => d.id === l.b);
       if (!da || !db) continue;
       const pa = da.ports[l.pa], pb = db.ports[l.pb];
-      const upA = !!(pa && pa.up), upB = !!(pb && pb.up);
+      const isConsole = l.cable === 'console';
+      const upA = isConsole ? ptConsoleLinkUp(lab, l) : !!(pa && pa.up);
+      const upB = isConsole ? ptConsoleLinkUp(lab, l) : !!(pb && pb.up);
       const bothUp = upA && upB;
       const cls = ['pt-link-line', bothUp ? '' : 'down', l.cable || '', ui.selLinkId === l.id ? 'sel' : ''].filter(Boolean).join(' ');
 
@@ -23743,19 +24154,19 @@ function openPacketTracer(c) {
         e.stopPropagation();
         if (ui.tool === 'delete') return deleteLink(l.id);
         ui.selLinkId = l.id; ui.selDevIds.clear();
-        tStatus.textContent = `Link: ${da.name} [${l.pa}] <-> ${db.name} [${l.pb}] (${bothUp ? 'UP' : 'DOWN'})`;
+        tStatus.textContent = `Link: ${da.name} [${l.pa}] <-> ${db.name} [${l.pb}] (${isConsole ? 'CONSOLE 9600bps' : (bothUp ? 'UP' : 'DOWN')})`;
         renderCanvas();
       });
       linksG.appendChild(hit);
 
-      // Green/Red Link LEDs near endpoints
+      // Green/Red/Cyan Link LEDs near endpoints
       const dx = db.x - da.x, dy = db.y - da.y, dist = Math.hypot(dx, dy) || 1;
       const ux = dx / dist, uy = dy / dist;
       const off = Math.min(34, dist * 0.28);
       for (const [px, py, isUp, pname] of [[da.x + ux * off, da.y + uy * off, bothUp && upA, l.pa], [db.x - ux * off, db.y - uy * off, bothUp && upB, l.pb]]) {
         const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
         dot.setAttribute('cx', px); dot.setAttribute('cy', py); dot.setAttribute('r', '4.2');
-        dot.setAttribute('fill', isUp ? '#22c55e' : '#ef4444');
+        dot.setAttribute('fill', isUp ? (isConsole ? '#0ea5e9' : '#22c55e') : '#ef4444');
         dot.setAttribute('stroke', '#fff'); dot.setAttribute('stroke-width', '1');
         linksG.appendChild(dot);
         if (ui.showPorts) {
@@ -24263,8 +24674,8 @@ function openPacketTracer(c) {
       const pic = h('div'); pic.innerHTML = ptDeviceSvg(dev.kind);
       const portsGrid = h('div', { class: 'pt-port-grid' });
       for (const [pn, p] of Object.entries(dev.ports)) {
-        const up = ptPortLineUp(lab, dev, pn);
         const link = ptFindLinkByPort(lab, dev.id, pn);
+        const up = (link && link.cable === 'console') ? ptConsoleLinkUp(lab, link) : ptPortLineUp(lab, dev, pn);
         const peer = link ? lab.devices.find(d => d.id === ptOtherEnd(link, dev.id).devId) : null;
         portsGrid.appendChild(h('div', { class: 'pt-port-pill' },
           h('div', { class: 'row', style: { gap: '6px' } }, h('span', { class: 'pt-led ' + (up ? 'up' : 'down') }), h('b', null, ptShortPort(pn))),
@@ -24298,7 +24709,7 @@ function openPacketTracer(c) {
           addNav('vlans', 'VLAN Database');
         }
         nav.appendChild(h('div', { class: 'pt-cfg-grp' }, 'Interface'));
-        for (const pn of Object.keys(dev.ports)) addNav('if:' + pn, ptShortPort(pn));
+        for (const pn of Object.keys(dev.ports)) if (!/^(Console|RS-232)$/i.test(pn)) addNav('if:' + pn, ptShortPort(pn));
         for (const sn of Object.keys(dev.subifs || {})) addNav('if:' + sn, ptShortPort(sn));
         for (const ln of Object.keys(dev.loopbacks || {})) addNav('if:' + ln, ptShortPort(ln));
         if (dev.kind === 'switch') {
@@ -24654,14 +25065,18 @@ function openPacketTracer(c) {
       if (!deskApp) {
         const grid = h('div', { class: 'pt-desk-grid' });
         const mkTile = (ic, label, key) => h('div', { class: 'pt-desk-app', onclick: () => { deskApp = key; drawAll(); } }, icon(ic), h('span', null, label));
-        grid.append(mkTile('ethernet', 'IP Configuration', 'ipcfg'), mkTile('cmd', 'Command Prompt', 'cmd'), mkTile('edge', 'Web Browser', 'web'));
+        grid.append(
+          mkTile('ethernet', 'IP Configuration', 'ipcfg'),
+          mkTile('cmd', 'Command Prompt', 'cmd'),
+          (dev.kind === 'pc' || dev.kind === 'laptop') ? mkTile('wt', 'Terminal', 'term') : null,
+          mkTile('edge', 'Web Browser', 'web'));
         wrap.appendChild(grid);
         body.appendChild(wrap);
         return;
       }
       wrap.appendChild(h('div', { class: 'pt-desk-subbar' },
         h('button', { class: 'btn sm', onclick: () => { deskApp = null; drawAll(); } }, '← Desktop'),
-        h('span', null, deskApp === 'ipcfg' ? 'IP Configuration' : deskApp === 'cmd' ? 'Command Prompt' : 'Web Browser')));
+        h('span', null, deskApp === 'ipcfg' ? 'IP Configuration' : deskApp === 'cmd' ? 'Command Prompt' : deskApp === 'term' ? 'Terminal (RS-232 Console)' : 'Web Browser')));
 
       if (deskApp === 'ipcfg') {
         const rDhcp = h('input', { type: 'radio', name: 'ipm_' + dev.id, checked: dev.dhcp });
@@ -24691,10 +25106,41 @@ function openPacketTracer(c) {
           dev.dhcp = true;
           ipI.disabled = maskI.disabled = gwI.disabled = dnsI.disabled = true;
           msg.textContent = 'Requesting IP address...';
-          const r = ptDhcpRequest(lab, dev);
-          ipI.value = p0.ip; maskI.value = p0.mask; gwI.value = dev.gw; dnsI.value = dev.dns;
-          msg.textContent = r.ok ? `DHCP request successful (${r.ip} from ${r.server}).` : r.msg;
-          renderCanvas();
+          const r = ptDhcpRequest(lab, dev, { silent: true });
+          const pduRec = ptBuildDhcpPdu(lab, dev, r);
+          ptEmitCapture(pduRec.trace, pduRec);
+          if (ui.simMode && pduRec.trace && pduRec.trace.osiEvents && pduRec.trace.osiEvents.length) {
+            const lease = { ip: p0.ip, mask: p0.mask, gw: dev.gw, dns: dev.dns };
+            p0.ip = ''; p0.mask = ''; dev.gw = ''; dev.dns = '';
+            ptRecompute(lab); renderCanvas();
+            ipI.value = ''; maskI.value = ''; gwI.value = ''; dnsI.value = '';
+            msg.textContent = 'Requesting IP via DHCP (Simulation Mode — use Step ▶ / ▶ Play)...';
+            let applied = false;
+            const applyLease = aborted => {
+              if (applied) return;
+              applied = true;
+              if (!aborted) {
+                p0.ip = lease.ip; p0.mask = lease.mask; dev.gw = lease.gw; dev.dns = lease.dns;
+                ptRecompute(lab); renderCanvas();
+                ipI.value = p0.ip; maskI.value = p0.mask; gwI.value = dev.gw; dnsI.value = dev.dns;
+                msg.textContent = r.ok ? `DHCP request successful (${r.ip} from ${r.server}).` : r.msg;
+              } else {
+                msg.textContent = 'DHCP request aborted.';
+              }
+            };
+            startSimulationForPdu(pduRec, {
+              onStep(k, ev, total) { if (k >= total - 1) applyLease(false); },
+              onFlush(aborted) { applyLease(aborted); },
+            });
+            if (pduRec.trace.osiEvents.length <= 1) applyLease(false);
+          } else {
+            pushPduRows(ptBuildPacketRows(pduRec));
+            renderPduTable();
+            if (pduRec.trace) animatePacketTrace(pduRec.trace, pduRec);
+            ipI.value = p0.ip; maskI.value = p0.mask; gwI.value = dev.gw; dnsI.value = dev.dns;
+            msg.textContent = r.ok ? `DHCP request successful (${r.ip} from ${r.server}).` : r.msg;
+            renderCanvas();
+          }
         });
         rStat.addEventListener('change', () => {
           if (!rStat.checked) return;
@@ -24711,6 +25157,109 @@ function openPacketTracer(c) {
             h('label', null, 'DNS Server'), dnsI),
           h('div', { class: 'row' }, h('button', { class: 'btn primary sm', onclick: applyStatic }, 'Apply Static')),
           msg));
+      } else if (deskApp === 'term') {
+        const conLink = lab.links.find(l => l.cable === 'console' && (l.a === dev.id || l.b === dev.id));
+        const oth = conLink ? ptOtherEnd(conLink, dev.id) : null;
+        const targetDev = oth ? lab.devices.find(d => d.id === oth.devId) : null;
+        const canConsole = targetDev && (targetDev.kind === 'router' || targetDev.kind === 'switch') && ptConsoleLinkUp(lab, conLink);
+        if (!canConsole) {
+          wrap.appendChild(h('div', { style: { padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' } },
+            h('b', null, 'RS-232 Serial Console Configuration'),
+            h('div', { class: 'pt-form-grid' },
+              h('label', null, 'Bits per second'), h('span', null, '9600'),
+              h('label', null, 'Data bits'), h('span', null, '8'),
+              h('label', null, 'Parity'), h('span', null, 'None'),
+              h('label', null, 'Stop bits'), h('span', null, '1')),
+            h('div', { class: 'small muted' }, 'No active Console cable connected to RS-232. Select the Console (blue) cable in the palette and connect this device\'s RS-232 port to a Router or Switch Console port.')));
+        } else {
+          let sess = ui.sessions.get(targetDev.id);
+          if (!sess) { sess = ptIosInit(targetDev); ui.sessions.set(targetDev.id, sess); }
+          sess.hist = sess.hist || [];
+          sess.lines = sess.lines || [
+            { txt: `Connected via RS-232 (9600 8-N-1) -> ${targetDev.name} [Console]\nNetOS Router Software, ${targetDev.model} Software (${targetDev.name})\n`, cls: 'sys' },
+          ];
+          const term = h('div', { class: 'pt-cli', tabindex: 0 });
+          const pr = h('span');
+          const inp = h('input', { spellcheck: 'false', autocomplete: 'off' });
+          const row = h('div', { class: 'inrow' }, pr, inp);
+          let hi = sess.hist.length;
+          const appendLineEl = (txt, cls) => {
+            for (const ln of String(txt).split('\n')) term.insertBefore(h('div', { class: 'ln' + (cls ? ' ' + cls : '') }, ln), row);
+          };
+          const createInlineLine = () => {
+            const el = h('div', { class: 'ln' });
+            const entry = { txt: '', cls: '' };
+            term.insertBefore(el, row);
+            sess.lines.push(entry);
+            if (sess.lines.length > 400) sess.lines.splice(0, sess.lines.length - 400);
+            return { append(ch) { el.textContent += ch; entry.txt += ch; term.scrollTop = term.scrollHeight; } };
+          };
+          const print = (txt, cls) => {
+            appendLineEl(txt, cls);
+            sess.lines.push({ txt: String(txt), cls: cls || '' });
+            if (sess.lines.length > 400) sess.lines.splice(0, sess.lines.length - 400);
+            term.scrollTop = term.scrollHeight;
+          };
+          const updatePrompt = () => { pr.textContent = ptIosPrompt(targetDev, sess) + ' '; term.scrollTop = term.scrollHeight; };
+          term.appendChild(row);
+          for (const item of sess.lines) appendLineEl(item.txt, item.cls);
+          updatePrompt();
+          term.addEventListener('click', () => { if (!window.getSelection || !window.getSelection().toString()) inp.focus(); });
+          inp.addEventListener('keydown', e => {
+            if (e.key === 'Delete' || e.key === 'Escape') e.stopPropagation();
+            const selTxt = window.getSelection && window.getSelection().toString();
+            if ((e.ctrlKey || e.metaKey) && lc(e.key) === 'c' && !selTxt && ui.simState && ui.simState.simHooks && !ui.simState.simHooks.finished) {
+              e.preventDefault(); e.stopPropagation();
+              flushSimCli(true);
+              return;
+            }
+            if ((e.ctrlKey || e.metaKey) && lc(e.key) === 'z') {
+              e.preventDefault(); e.stopPropagation();
+              if (sess.mode !== 'user' && sess.mode !== 'priv') {
+                print(ptIosPrompt(targetDev, sess) + ' ' + inp.value + '^Z');
+                inp.value = '';
+                for (const ln of ptIosExec(lab, targetDev, sess, 'end', () => { renderCanvas(); refreshOpenDialogs(); })) print(ln, 'sys');
+                updatePrompt();
+              }
+              return;
+            }
+            if (e.key === 'Tab') {
+              e.preventDefault(); e.stopPropagation();
+              const comp = ptIosComplete(targetDev, sess, inp.value);
+              if (comp.completed != null) inp.value = comp.completed;
+              if (comp.choices && comp.choices.length > 1) {
+                print(ptIosPrompt(targetDev, sess) + ' ' + inp.value);
+                print(comp.choices.join('   '), 'sys');
+              }
+              return;
+            }
+            if (e.key === 'ArrowUp') { e.preventDefault(); if (sess.hist.length) { hi = Math.max(0, hi - 1); inp.value = sess.hist[hi] || ''; } return; }
+            if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(sess.hist.length, hi + 1); inp.value = sess.hist[hi] || ''; return; }
+            if (e.key === '?') {
+              e.preventDefault();
+              const cur = inp.value;
+              print(ptIosPrompt(targetDev, sess) + ' ' + cur + '?');
+              for (const ln of ptIosExec(lab, targetDev, sess, cur.trim() ? cur.trim() : '?')) print(ln);
+              updatePrompt();
+              return;
+            }
+            if (e.key !== 'Enter') return;
+            const line = inp.value; inp.value = '';
+            print(ptIosPrompt(targetDev, sess) + ' ' + line);
+            if (line.trim()) { sess.hist.push(line); hi = sess.hist.length; }
+            ui.activeCliSink = { print, createInlineLine, updatePrompt };
+            let res;
+            try {
+              res = ptIosExec(lab, targetDev, sess, line, () => { renderCanvas(); refreshOpenDialogs(); });
+            } finally {
+              ui.activeCliSink = null;
+            }
+            for (const ln of res) print(ln, ln.startsWith('%') && !ln.includes('SYS-5') && !ln.includes('LINK-5') ? 'err' : ln.startsWith('%') ? 'sys' : '');
+            updatePrompt();
+          });
+          wrap.appendChild(term);
+          setTimeout(() => inp.focus(), 40);
+        }
       } else if (deskApp === 'cmd') {
         const term = h('div', { class: 'pt-cli', tabindex: 0 });
         const pr = h('span', null, `C:\\> `);
@@ -24756,7 +25305,39 @@ function openPacketTracer(c) {
               p0.ip = ''; p0.mask = ''; dev.gw = ''; dev.dns = ''; ptRecompute(lab); renderCanvas();
             }
             if (arg === '/renew') {
-              const r = ptDhcpRequest(lab, dev);
+              const r = ptDhcpRequest(lab, dev, { silent: true });
+              const pduRec = ptBuildDhcpPdu(lab, dev, r);
+              ptEmitCapture(pduRec.trace, pduRec);
+              if (ui.simMode && pduRec.trace && pduRec.trace.osiEvents && pduRec.trace.osiEvents.length) {
+                const lease = { ip: p0.ip, mask: p0.mask, gw: dev.gw, dns: dev.dns };
+                p0.ip = ''; p0.mask = ''; dev.gw = ''; dev.dns = '';
+                ptRecompute(lab); renderCanvas();
+                print('Renewing IP address via DHCP...');
+                pr.textContent = '(Simulation) C:\\> ';
+                let finished = false;
+                const finishRenew = aborted => {
+                  if (finished) return;
+                  finished = true;
+                  if (!aborted) {
+                    p0.ip = lease.ip; p0.mask = lease.mask; dev.gw = lease.gw; dev.dns = lease.dns;
+                    ptRecompute(lab); renderCanvas();
+                    if (!r.ok) print(r.msg);
+                    print(`\nFastEthernet0 Connection:\n   Connection-specific DNS Suffix  . :\n   Physical Address. . . . . . . . . : ${p0.mac}\n   DHCP Enabled. . . . . . . . . . . : ${dev.dhcp ? 'Yes' : 'No'}\n   IPv4 Address. . . . . . . . . . . : ${p0.ip || '0.0.0.0'}\n   Subnet Mask . . . . . . . . . . . : ${p0.mask || '0.0.0.0'}\n   Default Gateway . . . . . . . . . : ${dev.gw || '0.0.0.0'}\n   DNS Servers . . . . . . . . . . . : ${dev.dns || '0.0.0.0'}\n`);
+                  } else {
+                    print('DHCP renewal aborted.');
+                  }
+                  pr.textContent = 'C:\\> ';
+                };
+                startSimulationForPdu(pduRec, {
+                  onStep(k, ev, total) { if (k >= total - 1) finishRenew(false); },
+                  onFlush(aborted) { finishRenew(aborted); },
+                });
+                if (pduRec.trace.osiEvents.length <= 1) finishRenew(false);
+                return;
+              }
+              pushPduRows(ptBuildPacketRows(pduRec));
+              renderPduTable();
+              if (pduRec.trace) animatePacketTrace(pduRec.trace, pduRec);
               renderCanvas();
               if (!r.ok) print(r.msg);
             }
