@@ -1361,16 +1361,34 @@ body.wm-drag iframe { pointer-events: none; }
 .pt-link-line.cross { stroke-dasharray: 6 4; }
 .pt-link-line.sel { stroke: #f59e0b !important; stroke-width: 3.4; }
 .pt-port-lbl { font: 600 10px/1 var(--ui); fill: #334155; paint-order: stroke; stroke: #f8fafc; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; user-select: none; }
+@keyframes ptCableFlow {
+  from { stroke-dashoffset: 26; }
+  to { stroke-dashoffset: 0; }
+}
+.pt-cable-preview { fill: none; stroke: #f59e0b; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 8 5; pointer-events: none; animation: ptCableFlow 0.45s linear infinite; filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.25)); }
+.pt-cable-preview.auto { stroke: #f59e0b; }
+.pt-cable-preview.straight { stroke: #16a34a; }
+.pt-cable-preview.cross { stroke: #16a34a; stroke-dasharray: 5 5; }
+.pt-cable-preview.serial { stroke: #dc2626; }
+.pt-cable-preview.console { stroke: #0284c7; }
+.pt-cable-preview-dot, .pt-cable-preview-tip { stroke: #fff; stroke-width: 1.5; pointer-events: none; fill: #f59e0b; }
+.pt-cable-preview-dot.straight, .pt-cable-preview-tip.straight,
+.pt-cable-preview-dot.cross, .pt-cable-preview-tip.cross { fill: #16a34a; }
+.pt-cable-preview-dot.serial, .pt-cable-preview-tip.serial { fill: #dc2626; }
+.pt-cable-preview-dot.console, .pt-cable-preview-tip.console { fill: #0284c7; }
 
 .pt-dev { position: absolute; width: 88px; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; padding: 4px 3px; border-radius: 6px; border: 1.5px solid transparent; cursor: grab; user-select: none; z-index: 2; }
 .pt-dev:hover { background: rgba(37, 99, 235, 0.07); border-color: rgba(37, 99, 235, 0.28); }
 .pt-dev.sel { background: rgba(37, 99, 235, 0.14); border-color: #2563eb; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.18); z-index: 3; }
 .pt-dev.pdu-src { border-color: #f59e0b; background: rgba(245, 158, 11, 0.14); }
+.pt-dev.cable-src { border-color: #16a34a; background: rgba(22, 163, 74, 0.14); box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22); z-index: 4; }
+.pt-canvas-wrap.tool-cable .pt-dev:hover { border-color: #16a34a; background: rgba(22, 163, 74, 0.10); cursor: crosshair; }
 .pt-dev.dragging { cursor: grabbing; opacity: 0.9; }
 .pt-dev-pic { width: 48px; height: 42px; display: grid; place-items: center; pointer-events: none; }
 .pt-dev-pic svg { width: 46px; height: 40px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.16)); }
 .pt-dev-name { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: #0f172a; text-align: center; line-height: 1.2; max-width: 96px; word-break: break-word; text-shadow: 0 1px 0 rgba(255,255,255,0.85); pointer-events: none; }
 .pt-dev-sub { font-size: 10px; font-family: var(--mono); color: #0369a1; text-align: center; line-height: 1.15; margin-top: 1px; background: rgba(255,255,255,0.82); padding: 0 4px; border-radius: 3px; border: 1px solid rgba(148,163,184,0.35); pointer-events: none; white-space: nowrap; }
+.pt-dev-mac { font-size: 9.5px; font-family: var(--mono); color: #6d28d9; text-align: center; line-height: 1.15; margin-top: 1px; background: rgba(245, 243, 255, 0.9); padding: 0 4px; border-radius: 3px; border: 1px solid rgba(139, 92, 246, 0.35); pointer-events: none; white-space: nowrap; }
 
 .pt-pkt-anim { pointer-events: all; cursor: pointer; }
 .pt-banner { position: absolute; top: 8px; left: 10px; z-index: 5; background: rgba(255, 255, 255, 0.92); border: 1px solid var(--line-d); border-radius: 6px; padding: 5px 10px; font-size: 11.5px; color: #1e293b; box-shadow: 0 2px 10px rgba(0,0,0,0.08); display: flex; align-items: center; gap: 8px; }
@@ -2539,7 +2557,7 @@ body.wm-drag iframe { pointer-events: none; }
 <div id="screen"></div>
 <noscript><p style="font:16px sans-serif;padding:40px">Windows Lab needs JavaScript. Please open this file in Chrome, Edge, Safari or Firefox.</p></noscript>
 <script>(function(){"use strict";
-const ONEFILE_META = {"repo":"MusabPalaz/OneFile-OS","branch":"main","file":"dist/Windows.html","builtAt":"2026-11-30T23:59:08.780Z","builtMs":1796083148780,"commit":"95d29ad"};
+const ONEFILE_META = {"repo":"MusabPalaz/OneFile-OS","branch":"main","file":"dist/Windows.html","builtAt":"2026-12-08T11:55:15.094Z","builtMs":1796730915094,"commit":"06bfb3d"};
 // ===== src/js/00-util.js
 // ---------- small helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -19837,7 +19855,7 @@ function ptCreateDevice(lab, modelKey, x, y, customName) {
     ospf: { pid: null, routerId: '', networks: [], passive: [], defaultOriginate: false }, // networks: [{ net, wild, area }]
     rip: { enabled: false, version: 2, networks: [] },
     vlans: { 1: 'default' },
-    svis: { Vlan1: { up: false, ip: '', mask: '' } },
+    svis: { Vlan1: { up: false, ip: '', mask: '', mac: ptRandMac() } },
     macTable: [],
     arpTable: {},
     services: tmpl.kind === 'server' ? {
@@ -20265,6 +20283,48 @@ function ptPrimaryIp(dev) {
   return '';
 }
 
+function ptPrimaryMac(dev) {
+  if (!dev || !dev.ports) return '';
+  if (dev.kind === 'switch') {
+    const v1 = dev.svis && dev.svis.Vlan1;
+    if (!v1 || !v1.ip) return '';
+    if (v1.mac) return v1.mac;
+    for (const p of Object.values(dev.ports)) if (p.mac) return p.mac;
+    return '';
+  }
+  if (dev.ports.FastEthernet0 && dev.ports.FastEthernet0.mac) return dev.ports.FastEthernet0.mac;
+  for (const p of Object.values(dev.ports)) if (p.up && p.ip && p.mac) return p.mac;
+  for (const p of Object.values(dev.ports)) if (p.up && p.mac) return p.mac;
+  for (const p of Object.values(dev.ports)) if (p.mac) return p.mac;
+  return '';
+}
+
+function ptRepeatTraceForPing(trace, count) {
+  const base = (trace && trace.osiEvents) || [];
+  if (!base.length || count <= 1) return trace;
+  const nonArp = base.filter(e => e.protocol !== 'ARP' && !e._arpHold);
+  const out = [];
+  let nextPktId = 0;
+  for (let round = 0; round < count; round++) {
+    const roundEvs = (round === 0 || !nonArp.length) ? base : nonArp;
+    const roundPktMap = new Map();
+    for (let j = 0; j < roundEvs.length; j++) {
+      const ev = roundEvs[j];
+      const key = ev._pktId != null ? ev._pktId : `${ev.protocol || ''}|${ev.phase || ''}`;
+      if (!roundPktMap.has(key)) roundPktMap.set(key, nextPktId++);
+      out.push({
+        ...ev,
+        idx: out.length,
+        _pktId: roundPktMap.get(key),
+        _round: round,
+        _roundCount: count,
+        _roundEnd: j === roundEvs.length - 1,
+      });
+    }
+  }
+  return { ...trace, osiEvents: out };
+}
+
 function ptIpUsedAnywhere(lab, ip, ignoreDevId) {
   for (const d of lab.devices) {
     if (d.id === ignoreDevId) continue;
@@ -20484,6 +20544,22 @@ function ptFindLocalTargetOnDomain(lab, dev, outPortName, targetIp) {
   return null;
 }
 
+const PT_ARP_TTL_MS = 120000; // 2 minutes idle timeout for dynamic ARP entries
+
+function ptClearAllArpTables(lab) {
+  if (!lab || !Array.isArray(lab.devices)) return;
+  for (const d of lab.devices) d.arpTable = {};
+}
+
+function ptPruneExpiredArp(dev, now = Date.now()) {
+  if (!dev || !dev.arpTable) return;
+  for (const [ip, ent] of Object.entries(dev.arpTable)) {
+    if (!ent || !ent.t || (now - ent.t >= PT_ARP_TTL_MS)) {
+      delete dev.arpTable[ip];
+    }
+  }
+}
+
 function ptTracePacket(lab, srcDevId, dstIp, opts = {}) {
   const srcDev = lab.devices.find(d => d.id === srcDevId);
   if (!srcDev) return { ok: false, reason: 'Source device not found', hops: [], pathLinks: [] };
@@ -20522,13 +20598,18 @@ function ptTracePacket(lab, srcDevId, dstIp, opts = {}) {
   const visitedDevs = new Set([cur.id]);
   let targetDev = null;
 
+  let hopArpCur = [];
   const failRet = (reason, tDev) => {
+    if (hops.length && hopArpCur.length) {
+      hops[hops.length - 1].postArpEvents = hopArpCur.slice();
+    }
     const res = { ok: false, srcIp, dstIp, targetDev: tDev || null, reason, hops, pathLinks, returnPathLinks: [], returnHops: [], arpEvents };
     if (!opts.skipOsi) res.osiEvents = ptBuildOsiEvents(lab, srcDev, dstIp, res, opts.protoMeta);
     return res;
   };
 
   while (ttl-- > 0) {
+    hopArpCur = [];
     const route = ptLookupRoute(cur, dstIp);
     if (!route) return failRet(`Destination unreachable at ${cur.name}`);
     const nextIp = route.nextHop || dstIp;
@@ -20540,30 +20621,53 @@ function ptTracePacket(lab, srcDevId, dstIp, opts = {}) {
     }
     const arpTargetIp = (route.nextHop && hit && hit.port && hit.port.ip === route.nextHop) ? route.nextHop : nextIp;
     if (!opts.skipArp && !/^Serial/i.test(route.outPort || '')) {
+      const now = Date.now();
       cur.arpTable = cur.arpTable || {};
+      ptPruneExpiredArp(cur, now);
+      const srcPortObj = ptPortObj(cur, route.outPort);
+      const hopSrcIp = (srcPortObj && srcPortObj.ip) || srcIp;
       if (!cur.arpTable[arpTargetIp]) {
-        const srcPortObj = ptPortObj(cur, route.outPort);
         const srcMac = (srcPortObj && srcPortObj.mac) || ptGenMac();
-        const hopSrcIp = (srcPortObj && srcPortObj.ip) || srcIp;
         const vlan = (hit && hit.vlan > 1) ? hit.vlan : ((srcPortObj && srcPortObj.vlan > 1) ? srcPortObj.vlan : 0);
-        arpEvents.push({
+        const reqAe = {
           iface: 'Packet Tracer', device: cur.name, proto: 'ARP', l4Proto: 'ARP',
           srcIp: hopSrcIp, dstIp: arpTargetIp, srcMac, dstMac: 'FF-FF-FF-FF-FF-FF',
           vlan, ttl: 1, len: 42,
+          isReply: false,
+          srcDevId: cur.id,
+          dstDevId: hit ? hit.dev.id : null,
+          outPort: route.outPort,
+          inPort: hit ? hit.portName : '-',
+          pathLinks: hit ? (hit.pathLinks || []) : [],
           info: `[${cur.name}] Who has ${arpTargetIp}? Tell ${hopSrcIp}${vlan > 1 ? ` (VLAN ${vlan})` : ''}`,
           payload: `ARP Request (Broadcast): ${cur.name} (${hopSrcIp}, ${srcMac}) asks Who has ${arpTargetIp}?`,
-        });
+        };
+        arpEvents.push(reqAe);
+        hopArpCur.push(reqAe);
         if (hit && hit.port && hit.port.mac) {
-          cur.arpTable[arpTargetIp] = { mac: hit.port.mac, port: route.outPort, vlan: vlan || 1, t: Date.now() };
+          cur.arpTable[arpTargetIp] = { mac: hit.port.mac, port: route.outPort, vlan: vlan || 1, t: now };
           hit.dev.arpTable = hit.dev.arpTable || {};
-          hit.dev.arpTable[hopSrcIp] = { mac: srcMac, port: hit.portName, vlan: vlan || 1, t: Date.now() };
-          arpEvents.push({
+          hit.dev.arpTable[hopSrcIp] = { mac: srcMac, port: hit.portName, vlan: vlan || 1, t: now };
+          const repAe = {
             iface: 'Packet Tracer', device: hit.dev.name, proto: 'ARP', l4Proto: 'ARP',
             srcIp: arpTargetIp, dstIp: hopSrcIp, srcMac: hit.port.mac, dstMac: srcMac,
             vlan, ttl: 1, len: 42,
+            isReply: true,
+            srcDevId: hit.dev.id,
+            dstDevId: cur.id,
+            outPort: hit.portName,
+            inPort: route.outPort,
+            pathLinks: (hit.pathLinks || []).slice().reverse().map(l => ({ ...l, from: l.to, to: l.from })),
             info: `[${hit.dev.name}] ${arpTargetIp} is at ${hit.port.mac}${vlan > 1 ? ` (VLAN ${vlan})` : ''}`,
             payload: `ARP Reply (Unicast): ${hit.dev.name} answers ${arpTargetIp} is at ${hit.port.mac}`,
-          });
+          };
+          arpEvents.push(repAe);
+          hopArpCur.push(repAe);
+        }
+      } else {
+        cur.arpTable[arpTargetIp].t = now;
+        if (hit && hit.dev && hit.dev.arpTable && hit.dev.arpTable[hopSrcIp]) {
+          hit.dev.arpTable[hopSrcIp].t = now;
         }
       }
     }
@@ -20572,7 +20676,8 @@ function ptTracePacket(lab, srcDevId, dstIp, opts = {}) {
     }
     ptLearnMacs(lab, cur, route.outPort, hit.pathLinks, hit.vlan);
     for (const pl of hit.pathLinks) pathLinks.push(pl);
-    hops.push({ fromDev: cur, outPort: route.outPort, route, dev: hit.dev, ip: hit.port.ip, port: hit.portName, pathLinks: hit.pathLinks, vlan: hit.vlan || 1, ms: hops.length + 1 });
+    hops.push({ fromDev: cur, outPort: route.outPort, route, dev: hit.dev, ip: hit.port.ip, port: hit.portName, pathLinks: hit.pathLinks, vlan: hit.vlan || 1, ms: hops.length + 1, arpEvents: hopArpCur });
+    hopArpCur = [];
 
     // Did we reach the final destination IP (either on peer interface or loopback on peer router)?
     const hasLoopTarget = Object.values(hit.dev.loopbacks || {}).some(l => l.up && l.ip === dstIp);
@@ -20608,11 +20713,104 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
   const pm = Object.assign({ protocol: 'ICMP', l4Proto: 'ICMP', reqSummary: '', repSummary: '', srcPort: 0, dstPort: 0 }, protoMeta || {});
   const isAppProto = pm.protocol !== 'ICMP';
   const events = [];
+  let pktSeq = 0;
   const empty7 = () => ({ 7: null, 6: null, 5: null, 4: null, 3: null, 2: null, 1: null });
   const linkPortOn = (link, devId) => (link.a === devId ? link.pa : link.pb);
 
-  function addPhase(phase, pSrcDev, pSrcIp, pDstIp, pHops, pOk, pReason) {
+  function addArpEvent(ae) {
+    if (!ae || !ae.srcDevId) return;
+    const aDev = lab.devices.find(d => d.id === ae.srcDevId);
+    if (!aDev) return;
+    const bDev = ae.dstDevId ? lab.devices.find(d => d.id === ae.dstDevId) : null;
+    const pktId = pktSeq++;
+    const isReply = !!ae.isReply;
+    const phase = isReply ? 'ARP Reply' : 'ARP Request';
+    const direction = isReply ? 'Response' : 'Request';
+    const v = Number(ae.vlan) > 1 ? Number(ae.vlan) : 1;
+    const vTag = v > 1 ? ` (802.1Q VLAN ${v})` : '';
+    const outPort = ae.outPort || '-';
+    const inPort = ae.inPort || '-';
+    const pLinks = ae.pathLinks || [];
+    const summary = isReply ? `${ae.srcIp} is at ${ae.srcMac}` : `Who has ${ae.dstIp}? Tell ${ae.srcIp}`;
+
+    const origOut = empty7();
+    origOut[3] = `ARP ${phase}: ${summary}`;
+    origOut[2] = `Ethernet II ${ae.srcMac} -> ${ae.dstMac}${vTag}`;
+    origOut[1] = outPort !== '-' ? `Port ${ptShortPort(outPort)}` : '-';
+    events.push({
+      idx: events.length, _pktId: pktId, direction, phase, protocol: 'ARP', l4Proto: 'ARP',
+      srcPort: 0, dstPort: 0, appSummary: summary, icmpType: 0, icmpCode: 0,
+      devId: aDev.id, devName: aDev.name, devKind: aDev.kind,
+      inPort: '-', outPort,
+      segFrom: pLinks[0] ? pLinks[0].from : aDev.id,
+      segTo: pLinks[0] ? pLinks[0].to : (bDev ? bDev.id : null),
+      ttlIn: 1, ttlOut: 1, srcIp: ae.srcIp || '0.0.0.0', dstIp: ae.dstIp || '0.0.0.0',
+      inMacSrc: '-', inMacDst: '-', outMacSrc: ae.srcMac || '-', outMacDst: ae.dstMac || '-',
+      vlan: v, routeStr: 'Local ARP Resolution',
+      inLayers: empty7(), outLayers: origOut, dropped: !isReply && !bDev,
+      dropReason: (!isReply && !bDev) ? `ARP timeout (no host for ${ae.dstIp})` : '',
+      steps: [
+        `1. Device ${aDev.name} creates ${phase}: ${summary}.`,
+        `2. Layer 2 builds Ethernet II ${isReply ? 'Unicast' : 'Broadcast'} frame${vTag}: Src ${ae.srcMac}, Dst ${ae.dstMac}.`,
+        `3. Layer 1 transmits frame out ${ptShortPort(outPort)}.`,
+      ],
+    });
+    if (!bDev) return;
+
+    for (let si = 0; si < pLinks.length - 1; si++) {
+      const segIn = pLinks[si];
+      const segOut = pLinks[si + 1];
+      const sw = lab.devices.find(d => d.id === segIn.to);
+      if (!sw || sw.kind !== 'switch') continue;
+      const swInPort = linkPortOn(segIn.link, sw.id);
+      const swOutPort = linkPortOn(segOut.link, sw.id);
+      const swInL = empty7(), swOutL = empty7();
+      swInL[1] = `Port ${ptShortPort(swInPort)}`;
+      swInL[2] = `Ethernet II ${ae.srcMac} -> ${ae.dstMac} (VLAN ${v})`;
+      swOutL[1] = `Port ${ptShortPort(swOutPort)}`;
+      swOutL[2] = `Ethernet II ${ae.srcMac} -> ${ae.dstMac} (VLAN ${v})`;
+      events.push({
+        idx: events.length, _pktId: pktId, direction, phase, protocol: 'ARP', l4Proto: 'ARP',
+        srcPort: 0, dstPort: 0, appSummary: summary, icmpType: 0, icmpCode: 0,
+        devId: sw.id, devName: sw.name, devKind: sw.kind,
+        inPort: swInPort, outPort: swOutPort, segFrom: sw.id, segTo: segOut.to,
+        ttlIn: 1, ttlOut: 1, srcIp: ae.srcIp || '0.0.0.0', dstIp: ae.dstIp || '0.0.0.0',
+        inMacSrc: ae.srcMac || '-', inMacDst: ae.dstMac || '-', outMacSrc: ae.srcMac || '-', outMacDst: ae.dstMac || '-',
+        vlan: v, routeStr: 'L2 Switching (ARP)',
+        inLayers: swInL, outLayers: swOutL, dropped: false, dropReason: '',
+        steps: [
+          `1. ARP frame arrives at ${ptShortPort(swInPort)} (VLAN ${v}).`,
+          `2. Switch ${sw.name} learns Src MAC ${ae.srcMac} and ${isReply ? `forwards toward ${ptShortPort(swOutPort)}` : `floods broadcast out ${ptShortPort(swOutPort)}`}.`,
+        ],
+      });
+    }
+
+    const dstInL = empty7();
+    dstInL[1] = inPort !== '-' ? `Port ${ptShortPort(inPort)}` : '-';
+    dstInL[2] = `Ethernet II ${ae.srcMac} -> ${ae.dstMac}${vTag}`;
+    dstInL[3] = `ARP ${phase}: ${summary}`;
+    events.push({
+      idx: events.length, _pktId: pktId, direction, phase, protocol: 'ARP', l4Proto: 'ARP',
+      srcPort: 0, dstPort: 0, appSummary: summary, icmpType: 0, icmpCode: 0,
+      devId: bDev.id, devName: bDev.name, devKind: bDev.kind,
+      inPort, outPort: '-', segFrom: null, segTo: null,
+      ttlIn: 1, ttlOut: 1, srcIp: ae.srcIp || '0.0.0.0', dstIp: ae.dstIp || '0.0.0.0',
+      inMacSrc: ae.srcMac || '-', inMacDst: ae.dstMac || '-', outMacSrc: '-', outMacDst: '-',
+      vlan: v, routeStr: 'Local Delivery',
+      inLayers: dstInL, outLayers: empty7(), dropped: false, dropReason: '',
+      steps: [
+        `1. Frame arrives on ${ptShortPort(inPort)}${vTag} at ${bDev.name}.`,
+        isReply
+          ? `2. ${bDev.name} updates its ARP cache: ${ae.srcIp} -> ${ae.srcMac}.`
+          : `2. Target IP ${ae.dstIp} matches ${bDev.name}; prepares ARP Reply with MAC.`,
+      ],
+    });
+  }
+
+  function addPhase(phase, pSrcDev, pSrcIp, pDstIp, pHops, pOk, pReason, fallbackArpEvents) {
+    const pktId = pktSeq++;
     const isReply = /Reply|Response|200 OK|Offer|Ack/i.test(phase);
+    const direction = isReply ? 'Response' : 'Request';
     const icmpType = !isAppProto ? (phase === 'Echo Request' ? 8 : 0) : 0;
     const sp = isReply ? pm.dstPort : pm.srcPort;
     const dp = isReply ? pm.srcPort : pm.dstPort;
@@ -20623,12 +20821,13 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
     let ttl = 128;
 
     if (!pHops.length) {
+      for (const ae of (fallbackArpEvents || [])) addArpEvent(ae);
       const outL = empty7();
       if (l7Txt) outL[7] = l7Txt;
       outL[4] = l4Txt;
       outL[3] = `IPv4 ${pSrcIp} -> ${pDstIp}`;
       events.push({
-        idx: events.length, phase, protocol: pm.protocol, l4Proto: pm.l4Proto,
+        idx: events.length, _pktId: pktId, direction, phase, protocol: pm.protocol, l4Proto: pm.l4Proto,
         srcPort: sp, dstPort: dp, appSummary: l7Txt || '',
         icmpType, icmpCode: 0,
         devId: pSrcDev.id, devName: pSrcDev.name, devKind: pSrcDev.kind,
@@ -20646,6 +20845,9 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
     }
 
     const h0 = pHops[0];
+    if (h0.arpEvents && h0.arpEvents.length) {
+      for (const ae of h0.arpEvents) addArpEvent(ae);
+    }
     const pOut0 = ptPortObj(pSrcDev, h0.outPort);
     const pIn0 = ptPortObj(h0.dev, h0.port);
     const macS0 = (pOut0 && pOut0.mac) || ptGenMac();
@@ -20659,7 +20861,7 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
     origOut[2] = `Ethernet II ${macS0} -> ${macD0}${v0Tag}`;
     origOut[1] = `Port ${ptShortPort(h0.outPort)}`;
     events.push({
-      idx: events.length, phase, protocol: pm.protocol, l4Proto: pm.l4Proto,
+      idx: events.length, _pktId: pktId, direction, phase, protocol: pm.protocol, l4Proto: pm.l4Proto,
       srcPort: sp, dstPort: dp, appSummary: l7Txt || '',
       icmpType, icmpCode: 0,
       devId: pSrcDev.id, devName: pSrcDev.name, devKind: pSrcDev.kind,
@@ -20704,7 +20906,7 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
         swOutL[1] = `Port ${ptShortPort(swOutPort)}`;
         swOutL[2] = `Ethernet II ${segMacSrc} -> ${segMacDst} (VLAN ${hv})`;
         events.push({
-          idx: events.length, phase, protocol: pm.protocol, l4Proto: pm.l4Proto,
+          idx: events.length, _pktId: pktId, direction, phase, protocol: pm.protocol, l4Proto: pm.l4Proto,
           srcPort: sp, dstPort: dp, appSummary: l7Txt || '',
           icmpType, icmpCode: 0,
           devId: sw.id, devName: sw.name, devKind: sw.kind,
@@ -20746,8 +20948,28 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
         outL[2] = `Ethernet II ${newMacSrc} -> ${newMacDst}${nvTag}`;
         outL[1] = `Port ${ptShortPort(nextH.outPort)}`;
         const rtStr = nextH.route ? `${nextH.route.code} ${nextH.route.net}/${nextH.route.bits}` : 'Connected';
+        if (nextH.arpEvents && nextH.arpEvents.length) {
+          events.push({
+            idx: events.length, _pktId: pktId, _arpHold: true, direction, phase, protocol: pm.protocol, l4Proto: pm.l4Proto,
+            srcPort: sp, dstPort: dp, appSummary: l7Txt || '',
+            icmpType, icmpCode: 0,
+            devId: h.dev.id, devName: h.dev.name, devKind: h.dev.kind,
+            inPort: h.port, outPort: '-',
+            segFrom: null, segTo: null,
+            ttlIn, ttlOut: ttl, srcIp: pSrcIp, dstIp: pDstIp,
+            inMacSrc: segMacSrc, inMacDst: segMacDst, outMacSrc: '-', outMacDst: '-',
+            vlan: nv, routeStr: rtStr,
+            inLayers: inL, outLayers: empty7(), dropped: false, dropReason: '',
+            steps: [
+              `1. Frame received on ${ptShortPort(h.port)}${hvTag}; IPv4 header inspected (Dst ${pDstIp}, TTL ${ttlIn} -> ${ttl}).`,
+              `2. Routing table lookup matches ${rtStr} via ${ptShortPort(nextH.outPort)}.`,
+              `3. Next-hop MAC not cached — buffering packet while ARP resolves ${ptShortPort(nextH.outPort)}.`,
+            ],
+          });
+          for (const ae of nextH.arpEvents) addArpEvent(ae);
+        }
         events.push({
-          idx: events.length, phase, protocol: pm.protocol, l4Proto: pm.l4Proto,
+          idx: events.length, _pktId: pktId, direction, phase, protocol: pm.protocol, l4Proto: pm.l4Proto,
           srcPort: sp, dstPort: dp, appSummary: l7Txt || '',
           icmpType, icmpCode: 0,
           devId: h.dev.id, devName: h.dev.name, devKind: h.dev.kind,
@@ -20767,9 +20989,26 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
           ],
         });
       } else {
+        if (h.postArpEvents && h.postArpEvents.length) {
+          events.push({
+            idx: events.length, _pktId: pktId, _arpHold: true, direction, phase, protocol: pm.protocol, l4Proto: pm.l4Proto,
+            srcPort: sp, dstPort: dp, appSummary: l7Txt || '',
+            icmpType, icmpCode: 0,
+            devId: h.dev.id, devName: h.dev.name, devKind: h.dev.kind,
+            inPort: h.port, outPort: '-', segFrom: null, segTo: null,
+            ttlIn: ttl, ttlOut: ttl, srcIp: pSrcIp, dstIp: pDstIp,
+            inMacSrc: segMacSrc, inMacDst: segMacDst, outMacSrc: '-', outMacDst: '-',
+            vlan: hv, routeStr: 'ARP Lookup',
+            inLayers: inL, outLayers: empty7(), dropped: false, dropReason: '',
+            steps: [
+              `1. Packet arrives at ${h.dev.name}; buffering while attempting ARP resolution for next hop.`,
+            ],
+          });
+          for (const ae of h.postArpEvents) addArpEvent(ae);
+        }
         const dropped = !pOk;
         events.push({
-          idx: events.length, phase, protocol: pm.protocol, l4Proto: pm.l4Proto,
+          idx: events.length, _pktId: pktId, direction, phase, protocol: pm.protocol, l4Proto: pm.l4Proto,
           srcPort: sp, dstPort: dp, appSummary: l7Txt || '',
           icmpType, icmpCode: 0,
           devId: h.dev.id, devName: h.dev.name, devKind: h.dev.kind,
@@ -20796,7 +21035,7 @@ function ptBuildOsiEvents(lab, srcDev, dstIp, res, protoMeta) {
 
   const reqName = isAppProto ? (pm.reqPhase || `${pm.protocol} Request`) : 'Echo Request';
   const repName = isAppProto ? (pm.repPhase || `${pm.protocol} Response`) : 'Echo Reply';
-  addPhase(reqName, srcDev, res.srcIp, dstIp, res.hops, res.ok || !!res.targetDev, res.reason);
+  addPhase(reqName, srcDev, res.srcIp, dstIp, res.hops, res.ok || !!res.targetDev, res.reason, res.arpEvents);
   if (res.ok && res.targetDev && res.returnHops && res.returnHops.length) {
     addPhase(repName, res.targetDev, dstIp, res.srcIp, res.returnHops, true, '');
   }
@@ -20958,6 +21197,7 @@ function ptTraceToWsPackets(trace, pduRec) {
   }
   if (!Array.isArray(trace.osiEvents)) return out;
   for (const ev of trace.osiEvents) {
+    if (ev.protocol === 'ARP') continue;
     const proto = String(ev.protocol || (pduRec && pduRec.type) || 'ICMP').toUpperCase();
     const l4 = String(ev.l4Proto || (proto === 'DNS' || proto === 'DHCP' ? 'UDP' : proto === 'HTTP' ? 'TCP' : 'ICMP')).toUpperCase();
     const vlan = Number(ev.vlan) > 1 ? Number(ev.vlan) : 0;
@@ -20997,111 +21237,14 @@ function ptEmitCapture(trace, pduRec) {
   return captured;
 }
 
-// ===== 4) Sample Topologies (including exact Gaint-Network-try.pkt) =====
+// ===== 4) Sample Topologies =====
 function ptConnect(lab, devA, portA, devB, portB, cable = 'straight') {
   lab.links.push({ id: 'l' + (++lab.seq), a: devA.id, pa: portA, b: devB.id, pb: portB, cable });
 }
 
 function ptBuildSample(which) {
   const lab = { version: 1, seq: 0, name: 'Untitled', devices: [], links: [], pdus: [], notes: [] };
-  if (which === 'gaint') {
-    lab.name = 'Gaint-Network-try';
-    lab.notes.push(
-      { id: 'n1', x: 520, y: 52, text: 'OSPF Area 0\nCore Backbone (10.0.0.0/30)', color: 'blue' },
-      { id: 'n2', x: 60, y: 365, text: 'OSPF Area 11\n10.11.11.0/24 · DHCP + DNS', color: 'yellow' }
-    );
-    const core1 = ptCreateDevice(lab, '2911', 420, 120, 'Core1');
-    const core2 = ptCreateDevice(lab, '2911', 640, 230, 'Core2');
-    const core3 = ptCreateDevice(lab, '2911', 860, 120, 'Core3');
-    const r11 = ptCreateDevice(lab, 'ISR4331', 330, 310, 'Router11');
-    const sw11 = ptCreateDevice(lab, '2960-24TT', 235, 455, 'Switch11');
-    const dhcp11 = ptCreateDevice(lab, 'Server-PT', 85, 455, '11-DHCP');
-    const pc1 = ptCreateDevice(lab, 'PC-PT', 135, 600, 'PC11-1');
-    const pc2 = ptCreateDevice(lab, 'PC-PT', 245, 615, 'PC11-2');
-    const pc3 = ptCreateDevice(lab, 'PC-PT', 355, 600, 'PC11-3');
-
-    // Core1 config
-    Object.assign(core1.ports['GigabitEthernet0/0'], { up: true, ip: '10.0.0.1', mask: '255.255.255.252' });
-    Object.assign(core1.ports['GigabitEthernet0/1'], { up: true, ip: '10.0.0.10', mask: '255.255.255.252' });
-    Object.assign(core1.ports['GigabitEthernet0/2'], { up: true, ip: '10.0.1.1', mask: '255.255.255.252' });
-    core1.ospf = {
-      pid: 1, routerId: '', passive: [],
-      networks: [
-        { net: '10.0.0.0', wild: '0.0.0.3', area: 0 },
-        { net: '10.0.0.4', wild: '0.0.0.3', area: 0 },
-        { net: '10.0.0.8', wild: '0.0.0.3', area: 0 },
-        { net: '10.0.1.0', wild: '0.0.0.3', area: 0 },
-      ],
-    };
-
-    // Core2 config
-    Object.assign(core2.ports['GigabitEthernet0/0'], { up: true, ip: '10.0.0.2', mask: '255.255.255.252' });
-    Object.assign(core2.ports['GigabitEthernet0/1'], { up: true, ip: '10.0.0.5', mask: '255.255.255.252' });
-    core2.ospf = {
-      pid: 1, routerId: '', passive: [],
-      networks: [
-        { net: '10.0.0.0', wild: '0.0.0.3', area: 0 },
-        { net: '10.0.0.8', wild: '0.0.0.3', area: 0 },
-        { net: '10.0.0.4', wild: '0.0.0.3', area: 0 },
-      ],
-    };
-
-    // Core3 config
-    Object.assign(core3.ports['GigabitEthernet0/0'], { up: true, ip: '10.0.0.6', mask: '255.255.255.252' });
-    Object.assign(core3.ports['GigabitEthernet0/1'], { up: true, ip: '10.0.0.9', mask: '255.255.255.252' });
-    core3.ospf = {
-      pid: 1, routerId: '', passive: [],
-      networks: [
-        { net: '10.0.0.4', wild: '0.0.0.3', area: 0 },
-        { net: '10.0.0.0', wild: '0.0.0.3', area: 0 },
-        { net: '10.0.0.8', wild: '0.0.0.3', area: 0 },
-      ],
-    };
-
-    // Router11 (ABR between Area 0 and Area 11)
-    Object.assign(r11.ports['GigabitEthernet0/0/0'], { up: true, ip: '10.11.11.1', mask: '255.255.255.0' });
-    Object.assign(r11.ports['GigabitEthernet0/0/1'], { up: true, ip: '10.0.1.2', mask: '255.255.255.252' });
-    r11.ospf = {
-      pid: 1, routerId: '', passive: [],
-      networks: [
-        { net: '10.0.1.2', wild: '0.0.0.0', area: 0 },
-        { net: '10.11.11.0', wild: '0.0.0.255', area: 11 },
-      ],
-    };
-
-    // 11-DHCP server
-    Object.assign(dhcp11.ports['FastEthernet0'], { up: true, ip: '10.11.11.2', mask: '255.255.255.0' });
-    dhcp11.gw = '10.11.11.1';
-    dhcp11.dns = '10.11.11.2';
-    dhcp11.services.dhcp = {
-      enabled: true,
-      pools: [{ name: 'serverPool', net: '10.11.11.0', mask: '255.255.255.0', gw: '10.11.11.1', dns: '10.11.11.2', startIp: '10.11.11.21', endIp: '10.11.11.255', leases: [] }],
-    };
-    dhcp11.services.dns = {
-      enabled: true,
-      records: [
-        { name: 'dhcp11.lan', ip: '10.11.11.2' },
-        { name: 'core1.lan', ip: '10.0.0.1' },
-        { name: 'core3.lan', ip: '10.0.0.6' },
-      ],
-    };
-
-    // Links (exact port mapping from Gaint-Network-try.pkt)
-    ptConnect(lab, core1, 'GigabitEthernet0/0', core2, 'GigabitEthernet0/0');
-    ptConnect(lab, core2, 'GigabitEthernet0/1', core3, 'GigabitEthernet0/0');
-    ptConnect(lab, core3, 'GigabitEthernet0/1', core1, 'GigabitEthernet0/1');
-    ptConnect(lab, pc1, 'FastEthernet0', sw11, 'FastEthernet0/1');
-    ptConnect(lab, pc2, 'FastEthernet0', sw11, 'FastEthernet0/2');
-    ptConnect(lab, pc3, 'FastEthernet0', sw11, 'FastEthernet0/3');
-    ptConnect(lab, dhcp11, 'FastEthernet0', sw11, 'FastEthernet0/4');
-    ptConnect(lab, sw11, 'FastEthernet0/24', r11, 'GigabitEthernet0/0/0');
-    ptConnect(lab, r11, 'GigabitEthernet0/0/1', core1, 'GigabitEthernet0/2');
-
-    ptRecompute(lab);
-    ptDhcpRequest(lab, pc1, { silent: true });
-    ptDhcpRequest(lab, pc2, { silent: true });
-    ptDhcpRequest(lab, pc3, { silent: true });
-  } else if (which === 'basic-lan') {
+  if (which === 'basic-lan') {
     lab.name = 'Basic-LAN-DHCP-Web';
     const sw = ptCreateDevice(lab, '2960-24TT', 340, 220, 'Switch0');
     const srv = ptCreateDevice(lab, 'Server-PT', 140, 220, 'WebDHCP-Srv');
@@ -21180,13 +21323,14 @@ function ptBuildSample(which) {
   return lab;
 }
 
-function ptSerializeLab(lab) {
+function ptSerializeLab(lab, opts = {}) {
   const clean = {
     version: 1, seq: lab.seq, name: lab.name,
     notes: clone(lab.notes || []),
     devices: lab.devices.map(d => {
       const c = clone(d);
       delete c._rt; delete c._ospfNeighbors; delete c._ospfRoutes; delete c._ripRoutes; delete c._ospfRid;
+      if (!opts.keepArp) c.arpTable = {};
       return c;
     }),
     links: clone(lab.links),
@@ -21194,7 +21338,7 @@ function ptSerializeLab(lab) {
   return JSON.stringify(clean, null, 2);
 }
 
-function ptDeserializeLab(raw) {
+function ptDeserializeLab(raw, opts = {}) {
   const o = typeof raw === 'string' ? JSON.parse(raw) : raw;
   if (!o || !Array.isArray(o.devices) || !Array.isArray(o.links)) throw new Error('Invalid Packet Tracer lab file.');
   o.pdus = o.pdus || [];
@@ -21204,6 +21348,8 @@ function ptDeserializeLab(raw) {
     d.loopbacks = d.loopbacks || {};
     d.dhcpServer = d.dhcpServer || { excluded: [], pools: [] };
     d.ospf = Object.assign({ pid: null, routerId: '', networks: [], passive: [], defaultOriginate: false }, d.ospf || {});
+    if (!opts.keepArp) d.arpTable = {};
+    else d.arpTable = d.arpTable || {};
   }
   ptRecompute(o);
   return o;
@@ -21211,15 +21357,7 @@ function ptDeserializeLab(raw) {
 
 function ptSeedFiles() {
   try {
-    const dir = ensureDirs('C:\\Users\\' + MASTER + '\\Documents\\PacketTracer');
-    if (!dir.c['gaint-network-try.pktlab']) {
-      const txt = ptSerializeLab(ptBuildSample('gaint'));
-      dir.c['gaint-network-try.pktlab'] = F('Gaint-Network-try.pktlab', txt.length, { text: txt, ct: ST.installedAt || Date.now(), mt: ST.installedAt || Date.now() });
-    }
-    if (!dir.c['static-routing-lab.pktlab']) {
-      const txt = ptSerializeLab(ptBuildSample('static-route'));
-      dir.c['static-routing-lab.pktlab'] = F('Static-Routing-Lab.pktlab', txt.length, { text: txt, ct: ST.installedAt || Date.now(), mt: ST.installedAt || Date.now() });
-    }
+    ensureDirs('C:\\Users\\' + MASTER + '\\Documents\\PacketTracer');
   } catch (e) {}
 }
 
@@ -21783,24 +21921,32 @@ function ptExecShowPing(lab, dev, cmd, args) {
     const target = args[0];
     if (!target) { out.push('% Incomplete command.'); return out; }
     const r = ptTracePacket(lab, dev.id, target);
-    ptEmitCapture(r, { type: 'ICMP' });
+    const simRes = typeof lab._onTrace === 'function'
+      ? lab._onTrace(dev, target, r, { type: 'ICMP', mode: 'ios-ping', count: 5 })
+      : (ptEmitCapture(r, { type: 'ICMP' }), false);
     out.push('Type escape sequence to abort.', `Sending 5, 100-byte ICMP Echos to ${target}, timeout is 2 seconds:`);
+    if (simRes === 'deferred') return out;
     if (r.ok) {
       out.push('!!!!!', `Success rate is 100 percent (5/5), round-trip min/avg/max = ${r.rtt}/${r.rtt + 1}/${r.rtt + 3} ms`);
     } else {
       out.push('.....', `Success rate is 0 percent (0/5)  [${r.reason}]`);
     }
+    if (simRes) out.push('[Simulation Mode] Packet queued in Simulation Panel — use Step ▶ / ▶ Play in Packet Tracer.');
     return out;
   }
   if (cmd === 'traceroute') {
     const target = args[0];
     if (!target) { out.push('% Incomplete command.'); return out; }
     const r = ptTracePacket(lab, dev.id, target);
-    ptEmitCapture(r, { type: 'ICMP' });
+    const simRes = typeof lab._onTrace === 'function'
+      ? lab._onTrace(dev, target, r, { type: 'ICMP', mode: 'ios-traceroute', okMsg: `Traced ${r.hops.length} hop(s)` })
+      : (ptEmitCapture(r, { type: 'ICMP' }), false);
     out.push(`Type escape sequence to abort.`, `Tracing the route to ${target}`, '');
+    if (simRes === 'deferred') return out;
     if (!r.hops.length) out.push(`  1  *  *  *`);
     else r.hops.forEach((h, i) => out.push(`  ${i + 1}  ${h.ip}  ${h.ms} msec  ${h.ms} msec  ${h.ms + 1} msec`));
     if (!r.ok) out.push(`  ${r.hops.length + 1}  *  *  * (${r.reason})`);
+    if (simRes) out.push('[Simulation Mode] Packet queued in Simulation Panel — use Step ▶ / ▶ Play in Packet Tracer.');
     return out;
   }
 
@@ -21887,6 +22033,7 @@ function ptExecShowPing(lab, dev, cmd, args) {
     for (const [pn, p] of Object.entries(dev.ports)) {
       if (p.ip) out.push(`Internet  ${p.ip.padEnd(17)}-          ${(p.mac || '').padEnd(16)}ARPA   ${pn}`);
     }
+    ptPruneExpiredArp(dev);
     for (const [ip, ent] of Object.entries(dev.arpTable || {})) {
       const age = Math.floor((Date.now() - (ent.t || Date.now())) / 60000);
       out.push(`Internet  ${ip.padEnd(17)}${String(age).padEnd(11)}${(ent.mac || '').padEnd(16)}ARPA   ${ent.port || '-'}`);
@@ -22154,7 +22301,7 @@ async function ptImportPktArrayBuffer(buf, fileName) {
 
 // ===== 7) Packet Tracer GUI Window + Device Inspector =====
 function openPacketTracer(c) {
-  let lab = ptBuildSample('gaint');
+  let lab = ptBuildSample('blank');
   let activeFile = null;
   if (c && c.args) {
     const argPath = String(c.args).replace(/"/g, '').trim();
@@ -22163,6 +22310,7 @@ function openPacketTracer(c) {
       try { lab = ptDeserializeLab(n.text); activeFile = argPath; } catch (e) {}
     }
   }
+  ptClearAllArpTables(lab);
 
   const win = openWin({ title: `${lab.name} - Packet Tracer`, icon: 'packettracer', app: 'packettracer', proc: c.pid, w: 1120, h: 700, minW: 780, minH: 500 });
 
@@ -22174,13 +22322,16 @@ function openPacketTracer(c) {
     selDevIds: new Set(),
     selLinkId: null,
     cableSrc: null, // { devId, portName }
+    cablePos: null, // { x, y } in stage coords
     pduSrcId: null,
     showPorts: true,
     showIps: true,
+    showMacs: false,
     zoom: 1,
     speed: 1,
     simMode: false,
     simState: null,
+    activeCliSink: null,
     animToken: 0,
     animPkts: [],
     pduInspectWin: null,
@@ -22210,8 +22361,9 @@ function openPacketTracer(c) {
         lab = await ptImportPktArrayBuffer(await f.arrayBuffer(), f.name);
       }
       activeFile = null;
+      ptClearAllArpTables(lab);
       closeAllDeviceDialogs();
-      ui.selDevIds = new Set(); ui.selLinkId = null; ui.cableSrc = null; ui.pduSrcId = null;
+      ui.selDevIds = new Set(); ui.selLinkId = null; ui.cableSrc = null; ui.cablePos = null; ui.pduSrcId = null;
       renderAll();
       toast({ app: 'Packet Tracer', icon: 'packettracer', title: 'Topology Imported', text: `${f.name}: ${lab.devices.length} devices, ${lab.links.length} links.` });
     } catch (err) {
@@ -22220,6 +22372,7 @@ function openPacketTracer(c) {
   });
 
   function closeAllDeviceDialogs() {
+    flushSimCli(true);
     for (const dw of ui.dialogs.values()) if (dw && !dw.closed) dw.close();
     ui.dialogs.clear();
     if (ui.pduInspectWin && !ui.pduInspectWin.closed) ui.pduInspectWin.close();
@@ -22228,13 +22381,24 @@ function openPacketTracer(c) {
     ui.animPkts = [];
     ui.simState = null;
   }
-  win.subs.push(() => closeAllDeviceDialogs());
+  const arpPruneTimer = setInterval(() => {
+    if (lab && Array.isArray(lab.devices)) {
+      const now = Date.now();
+      for (const d of lab.devices) ptPruneExpiredArp(d, now);
+    }
+  }, 15000);
+  win.subs.push(() => {
+    clearInterval(arpPruneTimer);
+    ptClearAllArpTables(lab);
+    closeAllDeviceDialogs();
+  });
 
   function loadSample(which) {
     closeAllDeviceDialogs();
     lab = ptBuildSample(which);
+    ptClearAllArpTables(lab);
     activeFile = null;
-    ui.selDevIds = new Set(); ui.selLinkId = null; ui.cableSrc = null; ui.pduSrcId = null;
+    ui.selDevIds = new Set(); ui.selLinkId = null; ui.cableSrc = null; ui.cablePos = null; ui.pduSrcId = null;
     renderAll();
     setTimeout(fitView, 20);
   }
@@ -22287,6 +22451,7 @@ function openPacketTracer(c) {
       closeAllDeviceDialogs();
       lab = ptDeserializeLab(n.text);
       activeFile = p;
+      ui.selDevIds = new Set(); ui.selLinkId = null; ui.cableSrc = null; ui.cablePos = null; ui.pduSrcId = null;
       renderAll();
     } catch (e) { errBox(e.message, win); }
   }
@@ -22319,7 +22484,6 @@ function openPacketTracer(c) {
         { label: 'New Blank Topology', action: () => loadSample('blank') },
         {
           label: 'Sample Labs', sub: [
-            { label: 'Gaint-Network-try (OSPF + DHCP)', action: () => loadSample('gaint') },
             { label: 'Router-on-a-Stick (VLANs + Router DHCP)', action: () => loadSample('vlan-roas') },
             { label: 'Basic LAN (DHCP + DNS + Web)', action: () => loadSample('basic-lan') },
             { label: 'Two Subnets (Static Routing)', action: () => loadSample('static-route') },
@@ -22352,8 +22516,9 @@ function openPacketTracer(c) {
     },
     {
       label: 'View', items: () => [
-        { label: 'Show Port Labels', check: ui.showPorts, action: () => { ui.showPorts = !ui.showPorts; renderCanvas(); } },
-        { label: 'Show IP Labels', check: ui.showIps, action: () => { ui.showIps = !ui.showIps; renderCanvas(); } },
+        { label: 'Show Port Labels', check: ui.showPorts, action: () => { ui.showPorts = !ui.showPorts; tPorts.classList.toggle('on', ui.showPorts); renderCanvas(); } },
+        { label: 'Show IP Labels', check: ui.showIps, action: () => { ui.showIps = !ui.showIps; tIps.classList.toggle('on', ui.showIps); renderCanvas(); } },
+        { label: 'Show MAC Addresses', check: ui.showMacs, action: () => { ui.showMacs = !ui.showMacs; tMacs.classList.toggle('on', ui.showMacs); renderCanvas(); } },
         { sep: true },
         { label: 'Zoom In', action: () => setZoom(ui.zoom + 0.1) },
         { label: 'Zoom Out', action: () => setZoom(ui.zoom - 0.1) },
@@ -22384,12 +22549,13 @@ function openPacketTracer(c) {
   }, h('option', { value: '0.5' }, '0.5x Slow'), h('option', { value: '1', selected: true }, '1x Normal'), h('option', { value: '2' }, '2x Fast'));
   const tPorts = h('button', { class: 'pt-tbtn on', title: 'Toggle Port Labels', onclick: () => { ui.showPorts = !ui.showPorts; tPorts.classList.toggle('on', ui.showPorts); renderCanvas(); } }, 'Ports');
   const tIps = h('button', { class: 'pt-tbtn on', title: 'Toggle IP Labels', onclick: () => { ui.showIps = !ui.showIps; tIps.classList.toggle('on', ui.showIps); renderCanvas(); } }, 'IPs');
+  const tMacs = h('button', { class: 'pt-tbtn', title: 'Toggle MAC Addresses', onclick: () => { ui.showMacs = !ui.showMacs; tMacs.classList.toggle('on', ui.showMacs); renderCanvas(); } }, 'MACs');
   const tFit = h('button', { class: 'pt-tbtn', title: 'Center topology in view', onclick: fitView }, 'Fit');
   const tZoomOut = h('button', { class: 'pt-tbtn', title: 'Zoom Out', onclick: () => setZoom(ui.zoom - 0.1) }, '−');
   const tZoomLbl = h('span', { class: 'small muted', style: { minWidth: '38px', textAlign: 'center' } }, '100%');
   const tZoomIn = h('button', { class: 'pt-tbtn', title: 'Zoom In', onclick: () => setZoom(ui.zoom + 0.1) }, '+');
   const tStatus = h('div', { class: 'pt-tstatus' }, 'Box-select to multi-select · Drag to move · Hover device for ports');
-  tb.append(tSelect, tPan, tDel, tPdu, tCpdu, tCable, tNote, tUndo, tRedo, h('div', { class: 'pt-tsep' }), tConv, tMode, tSpeed, h('div', { class: 'pt-tsep' }), tPorts, tIps, tFit, tZoomOut, tZoomLbl, tZoomIn, tStatus);
+  tb.append(tSelect, tPan, tDel, tPdu, tCpdu, tCable, tNote, tUndo, tRedo, h('div', { class: 'pt-tsep' }), tConv, tMode, tSpeed, h('div', { class: 'pt-tsep' }), tPorts, tIps, tMacs, tFit, tZoomOut, tZoomLbl, tZoomIn, tStatus);
 
   // Canvas, Hover Card & Banner
   const banner = h('div', { class: 'pt-banner hidden' });
@@ -22413,8 +22579,12 @@ function openPacketTracer(c) {
           title: 'Open logged PDUs or live capture in Wireshark',
           onclick: () => {
             const pkts = [];
+            const seenTraces = new Set();
             for (const p of [...lab.pdus].reverse()) {
-              if (p.trace) pkts.push(...ptTraceToWsPackets(p.trace, p));
+              if (p.trace && !seenTraces.has(p.trace)) {
+                seenTraces.add(p.trace);
+                pkts.push(...ptTraceToWsPackets(p.trace, p));
+              }
             }
             if (pkts.length) {
               pkts.forEach((pk, idx) => { pk.no = idx + 1; pk.ts = Date.now() + idx * 4; });
@@ -22424,7 +22594,7 @@ function openPacketTracer(c) {
             }
           },
         }, '🦈 Wireshark'),
-        h('button', { class: 'btn sm', onclick: () => { lab.pdus = []; ui.simState = null; ui.animToken++; ui.animPkts = []; renderAnimLayer(); renderSimBar(); renderPduTable(); } }, 'Clear'))),
+        h('button', { class: 'btn sm', onclick: () => { flushSimCli(true); lab.pdus = []; ui.simState = null; ui.animToken++; ui.animPkts = []; renderAnimLayer(); renderSimBar(); renderPduTable(); } }, 'Clear'))),
     simBar,
     h('div', { class: 'pt-pdu-tbl-wrap' },
       h('table', { class: 'pt-pdu-tbl' },
@@ -22492,6 +22662,7 @@ function openPacketTracer(c) {
     tMode.classList.toggle('on', ui.simMode);
     tMode.textContent = ui.simMode ? '⏸ Simulation' : '⏱ Realtime';
     if (!ui.simMode) {
+      flushSimCli(false);
       if (ui.simState) ui.simState.playing = false;
       ui.simState = null;
       ui.animToken++;
@@ -22507,12 +22678,12 @@ function openPacketTracer(c) {
     clear(banner);
     if (!txt) { banner.classList.add('hidden'); return; }
     banner.classList.remove('hidden');
-    banner.append(h('span', null, txt), h('button', { class: 'btn sm', onclick: () => { ui.cableSrc = null; ui.pduSrcId = null; setTool('select'); } }, 'Cancel'));
+    banner.append(h('span', null, txt), h('button', { class: 'btn sm', onclick: () => { ui.cableSrc = null; ui.cablePos = null; ui.pduSrcId = null; setTool('select'); } }, 'Cancel'));
   }
 
   function setTool(t) {
     ui.tool = t;
-    if (t !== 'cable') ui.cableSrc = null;
+    if (t !== 'cable') { ui.cableSrc = null; ui.cablePos = null; }
     if (t !== 'pdu') ui.pduSrcId = null;
     tSelect.classList.toggle('on', t === 'select');
     tPan.classList.toggle('on', t === 'pan');
@@ -22543,7 +22714,7 @@ function openPacketTracer(c) {
   }
 
   function snapshotLab() {
-    return ptSerializeLab(lab);
+    return ptSerializeLab(lab, { keepArp: true });
   }
   function pushUndo() {
     ui.undoStack.push(snapshotLab());
@@ -22555,9 +22726,9 @@ function openPacketTracer(c) {
     ui.redoStack.push(snapshotLab());
     closeAllDeviceDialogs();
     const prevPdus = lab.pdus;
-    lab = ptDeserializeLab(ui.undoStack.pop());
+    lab = ptDeserializeLab(ui.undoStack.pop(), { keepArp: true });
     lab.pdus = prevPdus;
-    ui.selDevIds.clear(); ui.selLinkId = null;
+    ui.selDevIds.clear(); ui.selLinkId = null; ui.cableSrc = null; ui.cablePos = null;
     renderAll();
     tStatus.textContent = 'Undo applied.';
     return true;
@@ -22567,9 +22738,9 @@ function openPacketTracer(c) {
     ui.undoStack.push(snapshotLab());
     closeAllDeviceDialogs();
     const prevPdus = lab.pdus;
-    lab = ptDeserializeLab(ui.redoStack.pop());
+    lab = ptDeserializeLab(ui.redoStack.pop(), { keepArp: true });
     lab.pdus = prevPdus;
-    ui.selDevIds.clear(); ui.selLinkId = null;
+    ui.selDevIds.clear(); ui.selLinkId = null; ui.cableSrc = null; ui.cablePos = null;
     renderAll();
     tStatus.textContent = 'Redo applied.';
     return true;
@@ -22732,10 +22903,18 @@ function openPacketTracer(c) {
     if (!ui.cableSrc) {
       pickPortForCable(dev, ui.cableType, e.clientX, e.clientY, pn => {
         ui.cableSrc = { devId: dev.id, portName: pn };
+        ui.cablePos = clientToStage(e.clientX, e.clientY);
         setBanner(`Cable (${ui.cableType}): ${dev.name} [${ptShortPort(pn)}] -> Click destination device`);
+        renderCanvas();
       });
     } else {
-      if (ui.cableSrc.devId === dev.id) { ui.cableSrc = null; setBanner('Cable cancelled. Click source device'); return; }
+      if (ui.cableSrc.devId === dev.id) {
+        ui.cableSrc = null;
+        ui.cablePos = null;
+        setBanner('Cable cancelled. Click source device');
+        renderCanvas();
+        return;
+      }
       const srcDev = lab.devices.find(d => d.id === ui.cableSrc.devId);
       const srcPort = ui.cableSrc.portName;
       pickPortForCable(dev, ui.cableType, e.clientX, e.clientY, dstPort => {
@@ -22747,6 +22926,7 @@ function openPacketTracer(c) {
         pushUndo();
         ptConnect(lab, srcDev, srcPort, dev, dstPort, actualCable);
         ui.cableSrc = null;
+        ui.cablePos = null;
         ptRecompute(lab);
         setBanner(`Connected ${srcDev.name} [${ptShortPort(srcPort)}] <-> ${dev.name} [${ptShortPort(dstPort)}]. Click next source or Cancel.`);
         renderCanvas();
@@ -22787,13 +22967,14 @@ function openPacketTracer(c) {
     });
     if (!res) return;
     const pduRec = ptTraceComplexPdu(lab, srcDev.id, res.proto, res.target);
-    lab.pdus.unshift(pduRec);
-    if (lab.pdus.length > 40) lab.pdus.length = 40;
     if (pduRec.trace) ptEmitCapture(pduRec.trace, pduRec);
-    renderAll();
-    if (pduRec.trace) {
-      if (ui.simMode) startSimulationForPdu(pduRec);
-      else animatePacketTrace(pduRec.trace, pduRec);
+    if (ui.simMode && pduRec.trace && pduRec.trace.osiEvents && pduRec.trace.osiEvents.length) {
+      renderAll();
+      startSimulationForPdu(pduRec);
+    } else {
+      pushPduRows(ptBuildPacketRows(pduRec));
+      renderAll();
+      if (pduRec.trace) animatePacketTrace(pduRec.trace, pduRec);
     }
     setTool('select');
   }
@@ -22811,7 +22992,7 @@ function openPacketTracer(c) {
     if (!srcDev) { setTool('select'); return; }
     const dstIp = ptPrimaryIp(dev);
     if (!dstIp) {
-      lab.pdus.unshift({ ok: false, src: srcDev.name, dst: dev.name, type: 'ICMP', hops: 0, msg: `${dev.name} has no IP address`, trace: null });
+      pushPduRows([{ ok: false, pending: false, src: srcDev.name, dst: dev.name, type: 'Request ICMP', baseType: 'ICMP', hops: 0, msg: `${dev.name} has no IP address`, trace: null }]);
       renderPduTable();
       setBanner('Simple PDU: Click source device');
       renderCanvas();
@@ -22819,44 +23000,279 @@ function openPacketTracer(c) {
     }
     const res = ptTracePacket(lab, srcDev.id, dstIp);
     const pduRec = {
-      ok: res.ok, src: srcDev.name, dst: `${dev.name} (${dstIp})`, type: 'ICMP',
+      ok: res.ok, src: srcDev.name, dst: `${dev.name} (${dstIp})`, type: 'ICMP', baseType: 'ICMP',
       hops: res.hops.length, msg: res.ok ? `Reply in ${res.rtt} ms` : res.reason, trace: res, srcDevId: srcDev.id, dstIp,
     };
-    lab.pdus.unshift(pduRec);
-    if (lab.pdus.length > 40) lab.pdus.length = 40;
     ptEmitCapture(res, pduRec);
-    renderPduTable();
-    if (ui.simMode) startSimulationForPdu(pduRec);
-    else animatePacketTrace(res, pduRec);
+    if (ui.simMode && res.osiEvents && res.osiEvents.length) {
+      startSimulationForPdu(pduRec);
+    } else {
+      pushPduRows(ptBuildPacketRows(pduRec));
+      renderPduTable();
+      animatePacketTrace(res, pduRec);
+    }
     setBanner('Simple PDU: Click source device');
     renderCanvas();
   }
 
-  function startSimulationForPdu(pduRec) {
+  function pktLabelFor(ev, pduRec) {
+    return String((ev && ev.protocol) || (pduRec && (pduRec.baseType || pduRec.type)) || 'ICMP')
+      .replace(/^(Request|Response)\s+/i, '')
+      .toUpperCase();
+  }
+
+  function ptBuildPacketRows(pduRec) {
+    const tr = pduRec && pduRec.trace;
+    const evs = (tr && tr.osiEvents) || [];
+    const baseProto = String((pduRec && (pduRec.baseType || pduRec.type)) || 'ICMP').replace(/^(Request|Response)\s+/i, '').toUpperCase();
+    if (!evs.length) {
+      const typ = /^(Request|Response)\s+/i.test(pduRec.type || '') ? pduRec.type : `Request ${baseProto}`;
+      return [{ ...pduRec, type: typ, baseType: baseProto, pending: false, parentPdu: pduRec, startEvIdx: 0, endEvIdx: 0 }];
+    }
+    const groupMap = new Map();
+    for (const ev of evs) {
+      const key = ev._pktId != null ? `id:${ev._pktId}` : `ph:${ev.protocol || ''}|${ev.phase || ''}`;
+      if (!groupMap.has(key)) groupMap.set(key, []);
+      groupMap.get(key).push(ev);
+    }
+    const groups = [...groupMap.values()];
+    return groups.map(grp => {
+      const firstEv = grp[0];
+      const lastEv = grp[grp.length - 1];
+      const proto = String(firstEv.protocol || baseProto).replace(/^(Request|Response)\s+/i, '').toUpperCase();
+      const dir = firstEv.direction || (/Reply|Response|200 OK|Offer|Ack/i.test(firstEv.phase || '') ? 'Response' : 'Request');
+      const type = `${dir} ${proto}`;
+      const src = firstEv.devName || pduRec.src;
+      const dst = (proto === 'ARP' && dir === 'Request')
+        ? `Broadcast (${firstEv.dstIp || ''})`
+        : (lastEv.devId && lastEv.devId !== firstEv.devId
+          ? `${lastEv.devName}${firstEv.dstIp ? ` (${firstEv.dstIp})` : ''}`
+          : (firstEv.dstIp || pduRec.dst));
+      const msg = lastEv.dropped
+        ? (lastEv.dropReason || pduRec.msg || 'Dropped')
+        : (firstEv.appSummary
+          || (dir === 'Response' && proto === 'ICMP' ? `Reply in ${tr.rtt || 1} ms` : firstEv.phase));
+      return {
+        ok: !lastEv.dropped,
+        pending: false,
+        src,
+        dst,
+        type,
+        baseType: proto,
+        hops: Math.max(0, grp.length - 1),
+        msg,
+        trace: tr,
+        parentPdu: pduRec,
+        startEvIdx: firstEv.idx,
+        endEvIdx: lastEv.idx,
+        srcDevId: firstEv.devId || pduRec.srcDevId,
+        dstIp: firstEv.dstIp || pduRec.dstIp,
+      };
+    });
+  }
+
+  function pushPduRows(rows) {
+    for (const r of (rows || [])) lab.pdus.unshift(r);
+    if (lab.pdus.length > 100) lab.pdus.length = 100;
+  }
+
+  function syncSimPduRows(curIdx, flushAll) {
+    const st = ui.simState;
+    if (!st || !st.simPktRows) return;
+    let changed = false;
+    for (const r of st.simPktRows) {
+      if (flushAll || curIdx >= r.startEvIdx) {
+        if (!r._added) {
+          r._added = true;
+          r.pending = !flushAll && curIdx < r.endEvIdx;
+          lab.pdus.unshift(r);
+          if (lab.pdus.length > 100) lab.pdus.length = 100;
+          changed = true;
+        } else if (r.pending && (flushAll || curIdx >= r.endEvIdx)) {
+          r.pending = false;
+          changed = true;
+        }
+      }
+    }
+    if (changed) renderPduTable();
+  }
+
+  function flushSimCli(aborted) {
+    const st = ui.simState;
+    if (!st) return;
+    if (st.simPktRows) {
+      if (!aborted) syncSimPduRows(Infinity, true);
+      else {
+        let ch = false;
+        for (const r of st.simPktRows) if (r._added && r.pending) { r.pending = false; ch = true; }
+        if (ch) renderPduTable();
+      }
+    }
+    if (st.simHooks && !st.simHooks.finished) {
+      st.simHooks.finished = true;
+      if (typeof st.simHooks.onFlush === 'function') st.simHooks.onFlush(!!aborted);
+    }
+  }
+
+  function dispatchTrafficPdu(srcDev, target, trace, opts = {}) {
+    if (!srcDev || !trace) return false;
+    const type = opts.type || 'ICMP';
+    const dstIp = opts.dstIp || trace.dstIp || (isIp(target) ? target : (trace.osiEvents && trace.osiEvents[0] && trace.osiEvents[0].dstIp) || target || '');
+    const dstDev = trace.targetDev || (dstIp ? lab.devices.find(d => ptPrimaryIp(d) === dstIp
+      || Object.values(d.ports || {}).some(p => p.ip === dstIp)
+      || Object.values(d.subifs || {}).some(s => s.ip === dstIp)
+      || Object.values(d.loopbacks || {}).some(l => l.ip === dstIp)) : null);
+    const dstLabel = opts.dstLabel || (dstDev ? `${dstDev.name} (${dstIp})` : (target && target !== dstIp ? `${target} (${dstIp})` : (dstIp || target || 'Unknown')));
+    const pduRec = {
+      ok: !!trace.ok,
+      src: srcDev.name,
+      dst: dstLabel,
+      type,
+      baseType: type,
+      hops: (trace.hops || []).length,
+      msg: trace.ok ? (opts.okMsg || `Reply in ${trace.rtt} ms`) : (trace.reason || 'Failed'),
+      trace,
+      srcDevId: srcDev.id,
+      dstIp,
+    };
+    if (!opts.skipEmit) ptEmitCapture(trace, pduRec);
+    if (ui.simMode) {
+      if (opts.mode === 'ios-ping' && ui.activeCliSink) {
+        const sink = ui.activeCliSink;
+        const count = opts.count || 5;
+        const simTrace = ptRepeatTraceForPing(trace, count);
+        const baseLen = (trace.osiEvents || []).length || 1;
+        pduRec.trace = simTrace;
+        let sent = 0, recv = 0, bangLine = null;
+        const emitRound = () => {
+          if (!bangLine) bangLine = sink.createInlineLine();
+          bangLine.append(trace.ok ? '!' : '.');
+          sent++;
+          if (trace.ok) recv++;
+        };
+        const finish = aborted => {
+          if (!aborted) { while (sent < count) emitRound(); }
+          const used = Math.max(sent, 1);
+          if (recv > 0) {
+            sink.print(`Success rate is ${Math.round((recv / used) * 100)} percent (${recv}/${used}), round-trip min/avg/max = ${trace.rtt}/${trace.rtt + 1}/${trace.rtt + 3} ms`);
+          } else {
+            sink.print(`Success rate is 0 percent (0/${sent || count})  [${aborted ? 'Aborted' : trace.reason}]`);
+          }
+          sink.updatePrompt();
+        };
+        const simHooks = {
+          onStep(k, ev, total) {
+            if (baseLen === 1) {
+              const targetSent = k >= total - 1 ? count : k;
+              while (sent < targetSent) emitRound();
+            } else if (ev && ev._roundEnd) {
+              while (sent <= ev._round) emitRound();
+            }
+            if (sent >= count || k >= total - 1) {
+              if (ui.simState && ui.simState.simHooks) ui.simState.simHooks.finished = true;
+              finish(false);
+            }
+          },
+          onFlush(aborted) { finish(aborted); },
+        };
+        startSimulationForPdu(pduRec, simHooks);
+        tStatus.textContent = `Simulation ready: ${srcDev.name} → ${dstLabel} (${type}) — click Step ▶ or ▶ Play.`;
+        return 'deferred';
+      }
+      if (opts.mode === 'ios-traceroute' && ui.activeCliSink) {
+        const sink = ui.activeCliSink;
+        const hops = trace.hops || [];
+        let hopPrinted = 0;
+        const finish = aborted => {
+          if (!aborted) {
+            while (hopPrinted < hops.length) {
+              const hh = hops[hopPrinted++];
+              sink.print(`  ${hopPrinted}  ${hh.ip}  ${hh.ms} msec  ${hh.ms} msec  ${hh.ms + 1} msec`);
+            }
+            if (!hops.length && trace.ok) sink.print(`  1  ${dstIp}  1 msec  1 msec  1 msec`);
+            if (!trace.ok) sink.print(`  ${hops.length + 1}  *  *  * (${trace.reason})`);
+          }
+          sink.updatePrompt();
+        };
+        const simHooks = {
+          onStep(k, ev, total) {
+            while (hopPrinted < hops.length && ev && ev.devId === hops[hopPrinted].dev.id) {
+              const hh = hops[hopPrinted++];
+              sink.print(`  ${hopPrinted}  ${hh.ip}  ${hh.ms} msec  ${hh.ms} msec  ${hh.ms + 1} msec`);
+            }
+            if (k >= total - 1) {
+              if (ui.simState && ui.simState.simHooks) ui.simState.simHooks.finished = true;
+              finish(false);
+            }
+          },
+          onFlush(aborted) { finish(aborted); },
+        };
+        startSimulationForPdu(pduRec, simHooks);
+        tStatus.textContent = `Simulation ready: ${srcDev.name} → ${dstLabel} (${type}) — click Step ▶ or ▶ Play.`;
+        return 'deferred';
+      }
+      if (opts.simTrace) pduRec.trace = opts.simTrace;
+      startSimulationForPdu(pduRec, opts.simHooks);
+      tStatus.textContent = `Simulation ready: ${srcDev.name} → ${dstLabel} (${type}) — click Step ▶ or ▶ Play.`;
+      return true;
+    }
+    pushPduRows(ptBuildPacketRows(pduRec));
+    renderPduTable();
+    animatePacketTrace(trace, pduRec);
+    return false;
+  }
+
+  function startSimulationForPdu(pduRec, simHooks, opts = {}) {
     if (!pduRec || !pduRec.trace || !pduRec.trace.osiEvents || !pduRec.trace.osiEvents.length) return;
+    flushSimCli(true);
     ui.animToken++;
-    ui.simState = { pduRec, stepIdx: 0, playing: false };
-    placeSimPacketAt(0);
+    const simPktRows = opts.skipLogRows ? null : ptBuildPacketRows(pduRec);
+    ui.simState = {
+      pduRec,
+      stepIdx: 0,
+      playing: false,
+      maxStepIdx: 0,
+      simPktRows,
+      simHooks: simHooks ? { ...simHooks, finished: false } : null,
+    };
+    if (simPktRows) syncSimPduRows(0, false);
+    placeSimPacketAt(0, false);
     renderSimBar();
   }
 
-  function placeSimPacketAt(idx) {
+  function placeSimPacketAt(idx, fromStep) {
     if (!ui.simState) return;
     const evs = ui.simState.pduRec.trace.osiEvents;
     idx = clamp(idx, 0, evs.length - 1);
     ui.simState.stepIdx = idx;
     const ev = evs[idx];
+    const lbl = pktLabelFor(ev, ui.simState.pduRec);
+    const isRep = ev.direction === 'Response' || /Reply|Response|200 OK|Offer|Ack/i.test(ev.phase || '');
     const d = lab.devices.find(x => x.id === ev.devId);
     if (d) {
       ui.animPkts = [{
         x: d.x, y: d.y - 18,
-        phase: ev.phase === 'Echo Reply' ? 'REP' : 'REQ',
-        ok: ev.dropped ? false : (ev.phase === 'Echo Reply' ? 'reply' : true),
+        anchorDevId: d.id, offsetY: -18,
+        phase: lbl,
+        proto: lbl,
+        ok: ev.dropped ? false : (isRep ? 'reply' : true),
         dropped: !!ev.dropped,
         pduRec: ui.simState.pduRec,
         evIdx: idx,
       }];
       renderAnimLayer();
+    }
+    syncSimPduRows(idx, false);
+    if (fromStep && ui.simState.simHooks && !ui.simState.simHooks.finished && idx > ui.simState.maxStepIdx) {
+      const prevMax = ui.simState.maxStepIdx;
+      ui.simState.maxStepIdx = idx;
+      const hooks = ui.simState.simHooks;
+      if (typeof hooks.onStep === 'function') {
+        for (let k = prevMax + 1; k <= idx; k++) {
+          if (hooks.finished) break;
+          hooks.onStep(k, evs[k], evs.length);
+        }
+      }
     }
     renderSimBar();
     if (ui.pduInspectWin && !ui.pduInspectWin.closed && ui.pduInspectWin.__setIdx && ui.pduInspectWin.__pdu === ui.simState.pduRec) {
@@ -22874,26 +23290,33 @@ function openPacketTracer(c) {
       const nextEv = evs[nextIdx];
       const a = lab.devices.find(d => d.id === curEv.devId);
       const b = lab.devices.find(d => d.id === nextEv.devId);
-      if (a && b && a !== b) {
+      const samePacket = curEv._pktId != null && curEv._pktId === nextEv._pktId;
+      const directLink = a && b && a !== b && lab.links.some(l => (l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id));
+      if (samePacket && directLink) {
         const tok = ++ui.animToken;
+        const lbl = pktLabelFor(curEv, ui.simState.pduRec);
+        const isRep = curEv.direction === 'Response' || /Reply|Response|200 OK|Offer|Ack/i.test(curEv.phase || '');
         const pkt = {
           x: a.x, y: a.y,
-          phase: curEv.phase === 'Echo Reply' ? 'REP' : 'REQ',
-          ok: curEv.phase === 'Echo Reply' ? 'reply' : true,
+          fromDevId: a.id, toDevId: b.id, progress: 0,
+          phase: lbl,
+          proto: lbl,
+          ok: isRep ? 'reply' : true,
           dropped: false, pduRec: ui.simState.pduRec, evIdx: ui.simState.stepIdx,
         };
         ui.animPkts = [pkt];
-        const stepMs = Math.max(10, Math.round(24 / ui.speed));
+        const stepMs = Math.max(10, Math.round(48 / ui.speed));
         for (let t = 0; t <= 18; t++) {
           if (win.closed || tok !== ui.animToken || !ui.simState) return;
-          pkt.x = a.x + (b.x - a.x) * (t / 18);
-          pkt.y = a.y + (b.y - a.y) * (t / 18);
+          pkt.progress = t / 18;
+          pkt.x = a.x + (b.x - a.x) * pkt.progress;
+          pkt.y = a.y + (b.y - a.y) * pkt.progress;
           renderAnimLayer();
           await sleep(stepMs);
         }
       }
     }
-    placeSimPacketAt(nextIdx);
+    placeSimPacketAt(nextIdx, delta > 0);
   }
 
   async function simPlayToggle() {
@@ -22904,7 +23327,7 @@ function openPacketTracer(c) {
     while (ui.simState && ui.simState.playing && !win.closed && ui.simState.stepIdx < evs.length - 1) {
       await simStep(1);
       if (!ui.simState || !ui.simState.playing || win.closed) break;
-      await sleep(Math.round(350 / ui.speed));
+      await sleep(Math.round(700 / ui.speed));
     }
     if (ui.simState) { ui.simState.playing = false; renderSimBar(); }
   }
@@ -22914,62 +23337,98 @@ function openPacketTracer(c) {
     if (!ui.simMode) { simBar.classList.add('hidden'); return; }
     simBar.classList.remove('hidden');
     if (!ui.simState) {
-      simBar.append(h('span', { class: 'muted' }, 'Simulation Mode: Send a Simple PDU or click ▶ on a PDU row to step through hops & OSI layers.'));
+      simBar.append(h('span', { class: 'muted' }, 'Simulation Mode: Send a Simple/Complex PDU, run ping/tracert in a device terminal, or click ▶ on a PDU row to step through hops & OSI layers.'));
       return;
     }
     const st = ui.simState;
     const evs = st.pduRec.trace.osiEvents;
     const ev = evs[st.stepIdx];
+    const roundInfo = ev._roundCount > 1 ? ` [Ping ${ev._round + 1}/${ev._roundCount}]` : '';
     simBar.append(
-      h('button', { class: 'btn sm', title: 'Reset to first hop', onclick: () => { st.playing = false; placeSimPacketAt(0); } }, '|◀'),
+      h('button', { class: 'btn sm', title: 'Reset to first hop', onclick: () => { st.playing = false; placeSimPacketAt(0, false); } }, '|◀'),
       h('button', { class: 'btn sm', disabled: st.stepIdx <= 0, onclick: () => { st.playing = false; simStep(-1); } }, '◀ Prev'),
       h('button', { class: 'btn sm primary', disabled: st.stepIdx >= evs.length - 1, onclick: () => { st.playing = false; simStep(1); } }, 'Step ▶'),
       h('button', { class: 'btn sm', onclick: simPlayToggle }, st.playing ? '⏸ Pause' : '▶ Play'),
       h('button', { class: 'btn sm', onclick: () => openPduInspector(st.pduRec, st.stepIdx) }, 'Inspect OSI'),
-      h('span', { class: 'pt-sim-info' }, `Event ${st.stepIdx + 1}/${evs.length}: ${ev.devName} · ${ev.phase}${ev.dropped ? ' (DROPPED)' : ''}`));
+      h('span', { class: 'pt-sim-info' }, `Event ${st.stepIdx + 1}/${evs.length}: ${ev.devName} · ${ev.phase}${ev.dropped ? ' (DROPPED)' : ''}${roundInfo}`));
   }
 
   async function animatePacketTrace(res, pduRec) {
     if (!res) return;
-    const fwd = res.pathLinks || [];
-    const ret = res.ok && res.returnPathLinks ? res.returnPathLinks : [];
-    const segs = [
-      ...fwd.map(s => ({ from: s.from, to: s.to, phase: 'REQ', colorMode: 'req' })),
-      ...ret.map(s => ({ from: s.from, to: s.to, phase: 'REP ✓', colorMode: 'reply' })),
-    ];
+    const mainProto = String((pduRec && (pduRec.baseType || pduRec.type)) || 'ICMP').replace(/^(Request|Response)\s+/i, '').toUpperCase();
+    const pushHopSegs = (hopList, colorMode) => {
+      const list = [];
+      for (const h of (hopList || [])) {
+        for (const ae of (h.arpEvents || [])) {
+          for (const l of (ae.pathLinks || [])) {
+            list.push({ from: l.from, to: l.to, phase: 'ARP', proto: 'ARP', colorMode: ae.isReply ? 'reply' : 'req' });
+          }
+        }
+        for (const s of (h.pathLinks || [])) {
+          list.push({ from: s.from, to: s.to, phase: mainProto, proto: mainProto, colorMode });
+        }
+        for (const ae of (h.postArpEvents || [])) {
+          for (const l of (ae.pathLinks || [])) {
+            list.push({ from: l.from, to: l.to, phase: 'ARP', proto: 'ARP', colorMode: ae.isReply ? 'reply' : 'req' });
+          }
+        }
+      }
+      return list;
+    };
+    let segs = [];
+    if (Array.isArray(res.hops) && res.hops.length) {
+      segs.push(...pushHopSegs(res.hops, 'req'));
+      if (res.ok && Array.isArray(res.returnHops) && res.returnHops.length) {
+        segs.push(...pushHopSegs(res.returnHops, 'reply'));
+      }
+    } else {
+      for (const ae of (res.arpEvents || [])) {
+        for (const l of (ae.pathLinks || [])) {
+          segs.push({ from: l.from, to: l.to, phase: 'ARP', proto: 'ARP', colorMode: ae.isReply ? 'reply' : 'req' });
+        }
+      }
+      for (const s of (res.pathLinks || [])) segs.push({ from: s.from, to: s.to, phase: mainProto, proto: mainProto, colorMode: 'req' });
+      if (res.ok && res.returnPathLinks) {
+        for (const s of res.returnPathLinks) segs.push({ from: s.from, to: s.to, phase: mainProto, proto: mainProto, colorMode: 'reply' });
+      }
+    }
     if (!segs.length) {
-      // Single-hop / unreachable at origin: show brief indicator on source
       const src = lab.devices.find(d => d.id === (pduRec && pduRec.srcDevId));
       if (!src) return;
       const tok = ++ui.animToken;
-      ui.animPkts = [{ x: src.x, y: src.y - 20, phase: res.ok ? 'OK' : '✕', ok: res.ok, dropped: !res.ok, pduRec, evIdx: 0 }];
+      ui.animPkts = [{ x: src.x, y: src.y - 20, anchorDevId: src.id, offsetY: -20, phase: mainProto, proto: mainProto, ok: res.ok, dropped: !res.ok, pduRec, evIdx: 0 }];
       renderAnimLayer();
-      await sleep(Math.round(900 / ui.speed));
+      await sleep(Math.round(1400 / ui.speed));
       if (tok === ui.animToken) { ui.animPkts = []; renderAnimLayer(); }
       return;
     }
 
     const tok = ++ui.animToken;
     const evs = res.osiEvents || [];
-    const pkt = { x: 0, y: 0, phase: 'REQ', ok: true, dropped: false, pduRec, evIdx: 0 };
+    const pkt = { x: 0, y: 0, phase: mainProto, proto: mainProto, ok: true, dropped: false, pduRec, evIdx: 0 };
     ui.animPkts = [pkt];
-    const stepMs = Math.max(8, Math.round(32 / ui.speed));
-    const dwellMs = Math.max(40, Math.round(240 / ui.speed));
+    const stepMs = Math.max(10, Math.round(64 / ui.speed));
+    const dwellMs = Math.max(60, Math.round(480 / ui.speed));
 
     for (let si = 0; si < segs.length; si++) {
       const seg = segs[si];
       const a = lab.devices.find(d => d.id === seg.from);
       const b = lab.devices.find(d => d.id === seg.to);
       if (!a || !b) continue;
+      pkt.fromDevId = a.id;
+      pkt.toDevId = b.id;
+      pkt.progress = 0;
       pkt.phase = seg.phase;
+      pkt.proto = seg.proto;
       pkt.ok = seg.colorMode === 'reply' ? 'reply' : true;
-      const matchEv = evs.findIndex(e => e.devId === a.id && (seg.colorMode === 'reply' ? e.phase === 'Echo Reply' : e.phase === 'Echo Request'));
+      const matchEv = evs.findIndex(e => e.devId === a.id && pktLabelFor(e, pduRec) === seg.proto);
       if (matchEv >= 0) pkt.evIdx = matchEv;
 
       for (let t = 0; t <= 24; t++) {
         if (win.closed || tok !== ui.animToken) return;
-        pkt.x = a.x + (b.x - a.x) * (t / 24);
-        pkt.y = a.y + (b.y - a.y) * (t / 24);
+        pkt.progress = t / 24;
+        pkt.x = a.x + (b.x - a.x) * pkt.progress;
+        pkt.y = a.y + (b.y - a.y) * pkt.progress;
         renderAnimLayer();
         await sleep(stepMs);
       }
@@ -22978,12 +23437,13 @@ function openPacketTracer(c) {
     }
 
     if (!res.ok) {
-      pkt.phase = '✕ DROP';
+      pkt.phase = mainProto;
+      pkt.proto = mainProto;
       pkt.ok = false;
       pkt.dropped = true;
       pkt.evIdx = Math.max(0, evs.length - 1);
       renderAnimLayer();
-      await sleep(Math.round(850 / ui.speed));
+      await sleep(Math.round(1300 / ui.speed));
     }
     if (tok === ui.animToken) {
       ui.animPkts = [];
@@ -22994,31 +23454,35 @@ function openPacketTracer(c) {
   function renderPduTable() {
     clear(pduBody);
     for (const p of lab.pdus) {
-      const pill = h('span', { class: 'pt-pill ' + (p.ok ? 'ok' : 'fail') }, p.ok ? 'Successful' : 'Failed');
+      const pillCls = p.pending ? 'prog' : (p.ok ? 'ok' : 'fail');
+      const pillTxt = p.pending ? 'In Progress' : (p.ok ? 'Successful' : 'Failed');
+      const pill = h('span', { class: 'pt-pill ' + pillCls }, pillTxt);
+      const inspectTarget = p.parentPdu || p;
+      const inspectIdx = p.startEvIdx || 0;
       const osiBtn = h('button', {
-        class: 'btn sm', disabled: !(p.trace && p.trace.osiEvents && p.trace.osiEvents.length),
+        class: 'btn sm', disabled: !(inspectTarget.trace && inspectTarget.trace.osiEvents && inspectTarget.trace.osiEvents.length),
         title: 'Inspect OSI Layers & PDU Headers',
-        onclick: e => { e.stopPropagation(); openPduInspector(p, 0); },
+        onclick: e => { e.stopPropagation(); openPduInspector(inspectTarget, inspectIdx); },
       }, 'OSI');
+      const replay = () => {
+        if (p.srcDevId && p.dstIp) {
+          const r = (p.baseType && p.baseType !== 'ICMP' && inspectTarget.trace) ? inspectTarget.trace : ptTracePacket(lab, p.srcDevId, p.dstIp);
+          inspectTarget.trace = r;
+          ptEmitCapture(r, inspectTarget);
+          if (ui.simMode) startSimulationForPdu(inspectTarget, null, { skipLogRows: true });
+          else animatePacketTrace(r, inspectTarget);
+        }
+      };
       const playBtn = h('button', {
         class: 'btn sm', disabled: !p.srcDevId || !p.dstIp,
         title: ui.simMode ? 'Load into Simulation stepper' : 'Replay animation',
-        onclick: e => {
-          e.stopPropagation();
-          if (p.srcDevId && p.dstIp) {
-            const r = ptTracePacket(lab, p.srcDevId, p.dstIp);
-            p.trace = r;
-            ptEmitCapture(r, p);
-            if (ui.simMode) startSimulationForPdu(p);
-            else animatePacketTrace(r, p);
-          }
-        },
+        onclick: e => { e.stopPropagation(); replay(); },
       }, '▶');
       const tr = h('tr', {
         class: 'pdu-row',
         title: 'Click to inspect OSI layers · Double-click to replay',
-        onclick: () => { if (p.trace && p.trace.osiEvents) openPduInspector(p, 0); },
-        ondblclick: () => { if (p.srcDevId && p.dstIp) { const r = ptTracePacket(lab, p.srcDevId, p.dstIp); p.trace = r; ptEmitCapture(r, p); if (ui.simMode) startSimulationForPdu(p); else animatePacketTrace(r, p); } },
+        onclick: () => { if (inspectTarget.trace && inspectTarget.trace.osiEvents) openPduInspector(inspectTarget, inspectIdx); },
+        ondblclick: replay,
       }, h('td', null, pill), h('td', null, p.src), h('td', null, p.dst), h('td', null, p.type), h('td', null, String(p.hops)), h('td', null, p.msg), h('td', null, h('div', { class: 'row', style: { gap: '4px' } }, osiBtn, playBtn)));
       pduBody.appendChild(tr);
     }
@@ -23130,32 +23594,40 @@ function openPacketTracer(c) {
             h('div', { class: 'pt-hdr-kv' },
               h('span', null, 'Src MAC:'), h('span', null, macS),
               h('span', null, 'Dst MAC:'), h('span', null, macD),
-              h('span', null, 'EtherType:'), h('span', null, ev.vlan > 1 ? '0x8100 (802.1Q) / 0x0800' : '0x0800 (IPv4)'),
+              h('span', null, 'EtherType:'), h('span', null, ev.protocol === 'ARP' ? (ev.vlan > 1 ? '0x8100 (802.1Q) / 0x0806 (ARP)' : '0x0806 (ARP)') : (ev.vlan > 1 ? '0x8100 (802.1Q) / 0x0800' : '0x0800 (IPv4)')),
               h('span', null, 'VLAN / Port:'), h('span', null, `VLAN ${ev.vlan} · ${ptShortPort(isOut ? ev.outPort : ev.inPort)}`))));
           if (ev.devKind !== 'switch') {
-            const protoNum = ev.l4Proto === 'TCP' ? '6 (TCP)' : ev.l4Proto === 'UDP' ? '17 (UDP)' : '1 (ICMP)';
-            box.appendChild(h('div', { class: 'pt-hdr-sec' }, h('b', null, 'IPv4 (Layer 3)'),
-              h('div', { class: 'pt-hdr-kv' },
-                h('span', null, 'Version / IHL:'), h('span', null, '4 / 20 bytes'),
-                h('span', null, 'TTL:'), h('span', null, String(ttl)),
-                h('span', null, 'Protocol:'), h('span', null, protoNum),
-                h('span', null, 'Source IP:'), h('span', null, ev.srcIp),
-                h('span', null, 'Destination IP:'), h('span', null, ev.dstIp),
-                isOut ? h('span', null, 'Route Match:') : null, isOut ? h('span', null, ev.routeStr) : null)));
-            if (ev.l4Proto === 'TCP' || ev.l4Proto === 'UDP') {
-              box.appendChild(h('div', { class: 'pt-hdr-sec' }, h('b', null, `${ev.l4Proto} (Layer 4)`),
+            if (ev.protocol === 'ARP') {
+              box.appendChild(h('div', { class: 'pt-hdr-sec' }, h('b', null, 'ARP (Address Resolution Protocol)'),
                 h('div', { class: 'pt-hdr-kv' },
-                  h('span', null, 'Source Port:'), h('span', null, String(ev.srcPort || '-')),
-                  h('span', null, 'Dest Port:'), h('span', null, String(ev.dstPort || '-')))));
+                  h('span', null, 'Opcode:'), h('span', null, ev.direction === 'Response' ? '2 (ARP Reply)' : '1 (ARP Request)'),
+                  h('span', null, 'Sender IP / MAC:'), h('span', null, `${ev.srcIp} (${macS})`),
+                  h('span', null, 'Target IP / MAC:'), h('span', null, `${ev.dstIp} (${macD})`))));
             } else {
-              box.appendChild(h('div', { class: 'pt-hdr-sec' }, h('b', null, 'ICMP (Layer 4)'),
+              const protoNum = ev.l4Proto === 'TCP' ? '6 (TCP)' : ev.l4Proto === 'UDP' ? '17 (UDP)' : '1 (ICMP)';
+              box.appendChild(h('div', { class: 'pt-hdr-sec' }, h('b', null, 'IPv4 (Layer 3)'),
                 h('div', { class: 'pt-hdr-kv' },
-                  h('span', null, 'Type:'), h('span', null, `${ev.icmpType} (${ev.phase})`),
-                  h('span', null, 'Code:'), h('span', null, String(ev.icmpCode)))));
-            }
-            if (ev.appSummary) {
-              box.appendChild(h('div', { class: 'pt-hdr-sec' }, h('b', null, `${ev.protocol || 'Application'} (Layer 7)`),
-                h('div', { class: 'small', style: { fontFamily: 'var(--mono)', wordBreak: 'break-word' } }, ev.appSummary)));
+                  h('span', null, 'Version / IHL:'), h('span', null, '4 / 20 bytes'),
+                  h('span', null, 'TTL:'), h('span', null, String(ttl)),
+                  h('span', null, 'Protocol:'), h('span', null, protoNum),
+                  h('span', null, 'Source IP:'), h('span', null, ev.srcIp),
+                  h('span', null, 'Destination IP:'), h('span', null, ev.dstIp),
+                  isOut ? h('span', null, 'Route Match:') : null, isOut ? h('span', null, ev.routeStr) : null)));
+              if (ev.l4Proto === 'TCP' || ev.l4Proto === 'UDP') {
+                box.appendChild(h('div', { class: 'pt-hdr-sec' }, h('b', null, `${ev.l4Proto} (Layer 4)`),
+                  h('div', { class: 'pt-hdr-kv' },
+                    h('span', null, 'Source Port:'), h('span', null, String(ev.srcPort || '-')),
+                    h('span', null, 'Dest Port:'), h('span', null, String(ev.dstPort || '-')))));
+              } else {
+                box.appendChild(h('div', { class: 'pt-hdr-sec' }, h('b', null, 'ICMP (Layer 4)'),
+                  h('div', { class: 'pt-hdr-kv' },
+                    h('span', null, 'Type:'), h('span', null, `${ev.icmpType} (${ev.phase})`),
+                    h('span', null, 'Code:'), h('span', null, String(ev.icmpCode)))));
+              }
+              if (ev.appSummary) {
+                box.appendChild(h('div', { class: 'pt-hdr-sec' }, h('b', null, `${ev.protocol || 'Application'} (Layer 7)`),
+                  h('div', { class: 'small', style: { fontFamily: 'var(--mono)', wordBreak: 'break-word' } }, ev.appSummary)));
+              }
             }
           } else {
             box.appendChild(h('div', { class: 'pt-hdr-sec muted small' }, `Switch operates at Layer 2 only (VLAN ${ev.vlan}) — Layer 3+ headers pass through unmodified.`));
@@ -23173,16 +23645,62 @@ function openPacketTracer(c) {
   }
 
   // Canvas Render
-  let svgEl = null, animG = null;
+  let svgEl = null, previewG = null, animG = null;
+  function renderCablePreview() {
+    if (!previewG) return;
+    while (previewG.firstChild) previewG.removeChild(previewG.firstChild);
+    if (ui.tool !== 'cable' || !ui.cableSrc || !ui.cablePos) return;
+    const srcDev = lab.devices.find(d => d.id === ui.cableSrc.devId);
+    if (!srcDev) return;
+    const x1 = srcDev.x, y1 = srcDev.y;
+    const x2 = clamp(Math.round(ui.cablePos.x), 0, 2400);
+    const y2 = clamp(Math.round(ui.cablePos.y), 0, 1600);
+    const ctype = ui.cableType || 'auto';
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+    line.setAttribute('class', `pt-cable-preview ${ctype}`);
+    previewG.appendChild(line);
+
+    const srcDot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    srcDot.setAttribute('cx', x1); srcDot.setAttribute('cy', y1); srcDot.setAttribute('r', '5');
+    srcDot.setAttribute('class', `pt-cable-preview-dot ${ctype}`);
+    previewG.appendChild(srcDot);
+
+    const tipDot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    tipDot.setAttribute('cx', x2); tipDot.setAttribute('cy', y2); tipDot.setAttribute('r', '4.5');
+    tipDot.setAttribute('class', `pt-cable-preview-tip ${ctype}`);
+    previewG.appendChild(tipDot);
+  }
+
   function renderAnimLayer() {
     if (!animG) return;
     while (animG.firstChild) animG.removeChild(animG.firstChild);
     for (const p of ui.animPkts) {
+      let px = p.x, py = p.y;
+      if (p.anchorDevId) {
+        const d = lab.devices.find(x => x.id === p.anchorDevId);
+        if (!d) continue;
+        px = d.x;
+        py = d.y + (p.offsetY || 0);
+      } else if (p.fromDevId && p.toDevId) {
+        const a = lab.devices.find(x => x.id === p.fromDevId);
+        const b = lab.devices.find(x => x.id === p.toDevId);
+        if (!a || !b) continue;
+        const t = p.progress || 0;
+        px = a.x + (b.x - a.x) * t;
+        py = a.y + (b.y - a.y) * t;
+      }
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       g.setAttribute('class', 'pt-pkt-anim');
-      g.setAttribute('transform', `translate(${p.x - 13}, ${p.y - 10})`);
-      const fill = p.dropped || p.ok === false ? '#fca5a5' : p.ok === 'reply' ? '#86efac' : '#fde047';
-      const stroke = p.dropped || p.ok === false ? '#991b1b' : p.ok === 'reply' ? '#166534' : '#854d0e';
+      g.setAttribute('transform', `translate(${px - 13}, ${py - 10})`);
+      const fill = (p.dropped || p.ok === false) ? '#fca5a5'
+        : p.proto === 'ARP' ? (p.ok === 'reply' ? '#bae6fd' : '#ddd6fe')
+        : (p.ok === 'reply' ? '#86efac' : '#fde047');
+      const stroke = (p.dropped || p.ok === false) ? '#991b1b'
+        : p.proto === 'ARP' ? (p.ok === 'reply' ? '#0369a1' : '#5b21b6')
+        : (p.ok === 'reply' ? '#166534' : '#854d0e');
       g.innerHTML = `<rect width="26" height="17" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/><path d="M1.5 1.5l11.5 8 11.5-8" fill="none" stroke="${stroke}" stroke-width="1.4"/><text x="13" y="-4" text-anchor="middle" font-size="9.5" font-weight="700" fill="${stroke}">${p.phase || 'ICMP'}</text>`;
       if (p.pduRec) {
         g.addEventListener('pointerdown', e => { e.stopPropagation(); openPduInspector(p.pduRec, p.evIdx || 0); });
@@ -23196,8 +23714,9 @@ function openPacketTracer(c) {
     svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svgEl.setAttribute('class', 'pt-svg');
     const linksG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    previewG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     animG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    svgEl.append(linksG, animG);
+    svgEl.append(linksG, previewG, animG);
     stage.appendChild(svgEl);
 
     for (const l of lab.links) {
@@ -23355,8 +23874,9 @@ function openPacketTracer(c) {
     for (const dev of lab.devices) {
       const ipStr = ptPrimaryIp(dev);
       const subLbl = ui.showIps && ipStr ? ipStr : (dev.kind === 'router' && dev.ospf && dev.ospf.pid ? `OSPF ${dev.ospf.pid}` : '');
+      const macStr = ui.showMacs ? ptPrimaryMac(dev) : '';
       const el = h('div', {
-        class: 'pt-dev' + (ui.selDevIds.has(dev.id) ? ' sel' : '') + (ui.dragging && ui.selDevIds.has(dev.id) ? ' dragging' : '') + (ui.pduSrcId === dev.id ? ' pdu-src' : ''),
+        class: 'pt-dev' + (ui.selDevIds.has(dev.id) ? ' sel' : '') + (ui.dragging && ui.selDevIds.has(dev.id) ? ' dragging' : '') + (ui.pduSrcId === dev.id ? ' pdu-src' : '') + (ui.cableSrc && ui.cableSrc.devId === dev.id ? ' cable-src' : ''),
         style: { left: dev.x + 'px', top: dev.y + 'px' },
         title: `${dev.name} (${dev.model})`,
       });
@@ -23365,6 +23885,7 @@ function openPacketTracer(c) {
       pic.innerHTML = ptDeviceSvg(dev.kind);
       el.append(pic, h('div', { class: 'pt-dev-name' }, dev.name));
       if (subLbl) el.appendChild(h('div', { class: 'pt-dev-sub' }, subLbl));
+      if (macStr) el.appendChild(h('div', { class: 'pt-dev-mac' }, macStr));
 
       el.addEventListener('pointerenter', () => showHoverTip(dev));
       el.addEventListener('pointerleave', hideHoverTip);
@@ -23481,6 +24002,7 @@ function openPacketTracer(c) {
 
       stage.appendChild(el);
     }
+    renderCablePreview();
     renderAnimLayer();
   }
 
@@ -23596,8 +24118,21 @@ function openPacketTracer(c) {
       window.addEventListener('pointerup', up);
       return;
     }
+    if (ui.tool === 'cable' && ui.cableSrc) {
+      ui.cableSrc = null;
+      ui.cablePos = null;
+      setBanner(`Cable (${ui.cableType}): Click source device`);
+      renderCanvas();
+      return;
+    }
     ui.selDevIds.clear(); ui.selLinkId = null;
     renderCanvas();
+  });
+
+  canvasWrap.addEventListener('pointermove', e => {
+    if (ui.tool !== 'cable' || !ui.cableSrc) return;
+    ui.cablePos = clientToStage(e.clientX, e.clientY);
+    renderCablePreview();
   });
 
   canvasWrap.addEventListener('contextmenu', e => { e.preventDefault(); });
@@ -23662,7 +24197,12 @@ function openPacketTracer(c) {
     window.removeEventListener('blur', onWinBlur);
   });
 
+  function bindLabHooks() {
+    if (lab) lab._onTrace = (srcDev, target, trace, opts) => dispatchTrafficPdu(srcDev, target, trace, opts);
+  }
+
   function renderAll() {
+    bindLabHooks();
     updateTitle();
     renderPalette();
     renderCanvas();
@@ -23966,6 +24506,20 @@ function openPacketTracer(c) {
       const appendLineEl = (txt, cls) => {
         for (const ln of String(txt).split('\n')) term.insertBefore(h('div', { class: 'ln' + (cls ? ' ' + cls : '') }, ln), row);
       };
+      const createInlineLine = () => {
+        const el = h('div', { class: 'ln' });
+        const entry = { txt: '', cls: '' };
+        term.insertBefore(el, row);
+        sess.lines.push(entry);
+        if (sess.lines.length > 400) sess.lines.splice(0, sess.lines.length - 400);
+        return {
+          append(ch) {
+            el.textContent += ch;
+            entry.txt += ch;
+            term.scrollTop = term.scrollHeight;
+          },
+        };
+      };
       const print = (txt, cls) => {
         appendLineEl(txt, cls);
         sess.lines.push({ txt: String(txt), cls: cls || '' });
@@ -23981,6 +24535,12 @@ function openPacketTracer(c) {
       term.addEventListener('click', () => { if (!window.getSelection || !window.getSelection().toString()) inp.focus(); });
       inp.addEventListener('keydown', e => {
         if (e.key === 'Delete' || e.key === 'Escape') e.stopPropagation();
+        const selTxt = window.getSelection && window.getSelection().toString();
+        if ((e.ctrlKey || e.metaKey) && lc(e.key) === 'c' && !selTxt && ui.simState && ui.simState.simHooks && !ui.simState.simHooks.finished) {
+          e.preventDefault(); e.stopPropagation();
+          flushSimCli(true);
+          return;
+        }
         if ((e.ctrlKey || e.metaKey) && lc(e.key) === 'z') {
           e.preventDefault();
           e.stopPropagation();
@@ -24017,7 +24577,13 @@ function openPacketTracer(c) {
         const line = inp.value; inp.value = '';
         print(ptIosPrompt(dev, sess) + ' ' + line);
         if (line.trim()) { sess.hist.push(line); hi = sess.hist.length; }
-        const res = ptIosExec(lab, dev, sess, line, () => { dw.setTitle(`${dev.name} (${dev.model})`); renderCanvas(); });
+        ui.activeCliSink = { print, createInlineLine, updatePrompt };
+        let res;
+        try {
+          res = ptIosExec(lab, dev, sess, line, () => { dw.setTitle(`${dev.name} (${dev.model})`); renderCanvas(); });
+        } finally {
+          ui.activeCliSink = null;
+        }
         for (const ln of res) print(ln, ln.startsWith('%') && !ln.includes('SYS-5') && !ln.includes('LINK-5') ? 'err' : ln.startsWith('%') ? 'sys' : '');
         updatePrompt();
       });
@@ -24157,6 +24723,13 @@ function openPacketTracer(c) {
         term.addEventListener('click', () => { if (!window.getSelection || !window.getSelection().toString()) inp.focus(); });
         inp.addEventListener('keydown', e => {
           if (e.key === 'Delete' || e.key === 'Escape') e.stopPropagation();
+          const selTxt = window.getSelection && window.getSelection().toString();
+          if ((e.ctrlKey || e.metaKey) && lc(e.key) === 'c' && !selTxt && ui.simState && ui.simState.simHooks && !ui.simState.simHooks.finished) {
+            e.preventDefault(); e.stopPropagation();
+            print('^C');
+            flushSimCli(true);
+            return;
+          }
           if (e.key === 'ArrowUp') { e.preventDefault(); if (hist.length) { hi = Math.max(0, hi - 1); inp.value = hist[hi] || ''; } return; }
           if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(hist.length, hi + 1); inp.value = hist[hi] || ''; return; }
           if (e.key !== 'Enter') return;
@@ -24201,8 +24774,49 @@ function openPacketTracer(c) {
             if (d.trace) ptEmitCapture(d.trace, { type: 'DNS' });
             if (!d.ok) { print(`Ping request could not find host ${target}. Please check the name and try again.`); return; }
             const r = ptTracePacket(lab, dev.id, d.ip);
-            ptEmitCapture(r, { type: 'ICMP' });
             print(`\nPinging ${target} [${d.ip}] with 32 bytes of data:`);
+            if (ui.simMode) {
+              const simTrace = ptRepeatTraceForPing(r, count);
+              const baseLen = (r.osiEvents || []).length || 1;
+              let sent = 0, recv = 0;
+              const emitRound = idx => {
+                if (r.ok) {
+                  print(`Reply from ${d.ip}: bytes=32 time=${r.rtt + (idx % 2)}ms TTL=${Math.max(1, 128 - r.hops.length)}`);
+                  recv++;
+                } else {
+                  print(r.reason);
+                }
+                sent++;
+              };
+              const finish = aborted => {
+                if (!aborted) { while (sent < count) emitRound(sent); }
+                const lost = sent - recv;
+                const pct = sent ? Math.round((lost / sent) * 100) : 0;
+                print(`\nPing statistics for ${d.ip}:\n    Packets: Sent = ${sent}, Received = ${recv}, Lost = ${lost} (${pct}% loss)\n`);
+                pr.textContent = 'C:\\> ';
+              };
+              pr.textContent = '(Simulation) C:\\> ';
+              dispatchTrafficPdu(dev, target, r, {
+                type: 'ICMP', dstIp: d.ip, simTrace,
+                simHooks: {
+                  onStep(k, ev, total) {
+                    if (baseLen === 1) {
+                      const targetSent = k >= total - 1 ? count : k;
+                      while (sent < targetSent) emitRound(sent);
+                    } else if (ev && ev._roundEnd) {
+                      while (sent <= ev._round) emitRound(sent);
+                    }
+                    if (sent >= count || k >= total - 1) {
+                      if (ui.simState && ui.simState.simHooks) ui.simState.simHooks.finished = true;
+                      finish(false);
+                    }
+                  },
+                  onFlush(aborted) { finish(aborted); },
+                },
+              });
+              return;
+            }
+            dispatchTrafficPdu(dev, target, r, { type: 'ICMP', dstIp: d.ip });
             if (r.ok) {
               for (let i = 0; i < count; i++) print(`Reply from ${d.ip}: bytes=32 time=${r.rtt + (i % 2)}ms TTL=${Math.max(1, 128 - r.hops.length)}`);
               print(`\nPing statistics for ${d.ip}:\n    Packets: Sent = ${count}, Received = ${count}, Lost = 0 (0% loss)\n`);
@@ -24219,8 +24833,41 @@ function openPacketTracer(c) {
             if (d.trace) ptEmitCapture(d.trace, { type: 'DNS' });
             if (!d.ok) { print(`Unable to resolve target system name ${target}.`); return; }
             const r = ptTracePacket(lab, dev.id, d.ip);
-            ptEmitCapture(r, { type: 'ICMP' });
             print(`\nTracing route to ${target} [${d.ip}] over a maximum of 30 hops:\n`);
+            if (ui.simMode) {
+              const hops = r.hops || [];
+              let hopPrinted = 0;
+              const finish = aborted => {
+                if (!aborted) {
+                  while (hopPrinted < hops.length) {
+                    const hh = hops[hopPrinted++];
+                    print(`  ${String(hopPrinted).padStart(2)}    ${hh.ms} ms    ${hh.ms} ms    ${hh.ms + 1} ms  ${hh.ip} (${hh.dev.name})`);
+                  }
+                  if (!r.ok) print(`  ${hops.length + 1}    *        *        *     ${r.reason}`);
+                  print('\nTrace complete.\n');
+                }
+                pr.textContent = 'C:\\> ';
+              };
+              pr.textContent = '(Simulation) C:\\> ';
+              dispatchTrafficPdu(dev, target, r, {
+                type: 'ICMP', dstIp: d.ip, okMsg: `Traced ${hops.length} hop(s)`,
+                simHooks: {
+                  onStep(k, ev, total) {
+                    while (hopPrinted < hops.length && ev && ev.devId === hops[hopPrinted].dev.id) {
+                      const hh = hops[hopPrinted++];
+                      print(`  ${String(hopPrinted).padStart(2)}    ${hh.ms} ms    ${hh.ms} ms    ${hh.ms + 1} ms  ${hh.ip} (${hh.dev.name})`);
+                    }
+                    if (k >= total - 1) {
+                      if (ui.simState && ui.simState.simHooks) ui.simState.simHooks.finished = true;
+                      finish(false);
+                    }
+                  },
+                  onFlush(aborted) { finish(aborted); },
+                },
+              });
+              return;
+            }
+            dispatchTrafficPdu(dev, target, r, { type: 'ICMP', dstIp: d.ip, okMsg: `Traced ${r.hops.length} hop(s)` });
             r.hops.forEach((h, i) => print(`  ${String(i + 1).padStart(2)}    ${h.ms} ms    ${h.ms} ms    ${h.ms + 1} ms  ${h.ip} (${h.dev.name})`));
             if (!r.ok) print(`  ${r.hops.length + 1}    *        *        *     ${r.reason}`);
             print('\nTrace complete.\n');
@@ -24232,6 +24879,7 @@ function openPacketTracer(c) {
               print('ARP cache cleared.');
               return;
             }
+            ptPruneExpiredArp(dev);
             const ents = Object.entries(dev.arpTable || {});
             print(`\nInterface: ${p0.ip || '0.0.0.0'} --- 0x1`);
             if (!ents.length) { print('  No ARP Entries Found.\n'); return; }
@@ -24252,7 +24900,7 @@ function openPacketTracer(c) {
           }
           if (cmd === 'nslookup' && parts[1]) {
             const d = ptDnsLookup(lab, dev, parts[1]);
-            if (d.trace) ptEmitCapture(d.trace, { type: 'DNS' });
+            if (d.trace) dispatchTrafficPdu(dev, dev.dns || parts[1], d.trace, { type: 'DNS', dstIp: dev.dns, okMsg: d.ok ? `Resolved ${d.ip}` : d.reason });
             if (!d.ok) print(`*** ${d.reason}`);
             else print(`Server:  ${d.server || dev.dns}\nAddress:  ${dev.dns}\n\nName:    ${parts[1]}\nAddress:  ${d.ip}\n`);
             return;
@@ -24268,7 +24916,11 @@ function openPacketTracer(c) {
         const go = () => {
           const res = ptHttpFetch(lab, dev, urlI.value);
           if (res.dnsTrace) ptEmitCapture(res.dnsTrace, { type: 'DNS' });
-          if (res.trace) ptEmitCapture(res.trace, { type: 'HTTP' });
+          if (res.trace) {
+            dispatchTrafficPdu(dev, urlI.value.trim(), res.trace, { type: 'HTTP', dstIp: res.ip, okMsg: res.ok ? 'HTTP 200 OK' : res.reason });
+          } else if (res.dnsTrace) {
+            dispatchTrafficPdu(dev, dev.dns || urlI.value.trim(), res.dnsTrace, { type: 'DNS', dstIp: dev.dns, skipEmit: true, okMsg: res.reason });
+          }
           clear(frame);
           if (!res.ok) frame.appendChild(h('div', { style: { color: '#c42b1c' } }, h('h3', null, 'Cannot Reach Page'), h('p', null, res.reason)));
           else frame.innerHTML = res.html;
