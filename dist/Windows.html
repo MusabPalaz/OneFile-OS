@@ -22,7 +22,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
 body { font: 13px/1.4 var(--ui); color: var(--text); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
 input, textarea, select, button { font: inherit; color: inherit; }
 input, textarea, .selectable { user-select: text; -webkit-user-select: text; }
-#screen { position: fixed; inset: 0; overflow: hidden; background: #000; }
+#screen { position: fixed; inset: 0; overflow: hidden; overflow: clip; background: #000; }
 .hidden { display: none !important; }
 svg.ic { width: 16px; height: 16px; flex: none; display: inline-block; vertical-align: middle; }
 
@@ -729,6 +729,11 @@ table.perm input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; 
 .edge .ehome .lnk .ic { width: 40px; height: 40px; border-radius: 50%; background: #eef3fa; display: grid; place-items: center; }
 .edge .ehome .lnk svg { width: 22px; height: 22px; }
 .edge .ehome .tip { max-width: 560px; margin-top: 26px; color: #555; font-size: 12px; text-align: center; line-height: 1.5; }
+.edge .eimg { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; background: #0e0e0e; }
+.edge .eimg img { max-width: 100%; max-height: 100%; }
+.edge .efile { flex: 1; min-width: 0; margin: 0; padding: 14px 18px; overflow: auto; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+.edge pre.efile { font-family: Consolas, monospace; }
+.edge .efile a { color: #0a58ca; cursor: pointer; }
 .edge .eblock { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 30px; text-align: center; color: #333; }
 .edge .eblock svg { width: 56px; height: 56px; opacity: .8; }
 .edge .eblock h2 { margin: 6px 0 0; font-size: 20px; font-weight: 600; }
@@ -1190,6 +1195,25 @@ body.wm-drag iframe { pointer-events: none; }
 #screen.dark-theme .rm-head { background: #262b34; }
 .rm-membar { display: flex; flex: none; height: 24px; border: 1px solid var(--line-d); border-radius: 4px; overflow: hidden; margin: 10px 12px 4px; }
 .rm-membar div { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; white-space: nowrap; overflow: hidden; }
+
+/* Group Policy Management */
+.gpm-title { display: flex; align-items: center; gap: 8px; padding: 9px 14px; font-size: 15px; font-weight: 600; border-bottom: 1px solid var(--line); }
+.gpm-title svg { width: 18px; height: 18px; }
+.gpm { overflow: auto; }
+.gpm-s { margin-bottom: 14px; }
+.gpm-h { font-weight: 600; background: #e8eef6; padding: 4px 8px; margin-bottom: 6px; }
+.gpm-s p { margin: 0 0 6px; }
+.gpm-p { font-size: 12px; color: #3a5a86; margin-top: 8px !important; }
+.gpm-t { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #c9d1db; table-layout: fixed; }
+.gpm-t th { text-align: left; font-weight: 400; color: #444; border-bottom: 1px solid #d9dfe7; border-right: 1px solid #e6eaf0; padding: 4px 8px; }
+.gpm-t td { padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; }
+.gpm-t .row { display: flex; align-items: center; gap: 6px; }
+.gpm-t .row svg { width: 16px; height: 16px; flex: none; }
+.gpm-box { border: 1px solid #c9d1db; padding: 5px 8px; background: #fff; }
+#screen.dark-theme .gpm-h { background: #282c34; }
+#screen.dark-theme .gpm-t, #screen.dark-theme .gpm-box { background: transparent; border-color: var(--line); }
+#screen.dark-theme .gpm-t th { color: var(--muted); border-color: var(--line); }
+#screen.dark-theme .gpm-p { color: #8fb6ea; }
 
 /* Windows Lab v2 — Intranet Portals (Router, IIS, NAS, Printer), Network Troubleshooter, IIS Manager, PuTTY */
 
@@ -2557,7 +2581,7 @@ body.wm-drag iframe { pointer-events: none; }
 <div id="screen"></div>
 <noscript><p style="font:16px sans-serif;padding:40px">Windows Lab needs JavaScript. Please open this file in Chrome, Edge, Safari or Firefox.</p></noscript>
 <script>(function(){"use strict";
-const ONEFILE_META = {"repo":"MusabPalaz/OneFile-OS","branch":"main","file":"dist/Windows.html","builtAt":"2026-12-28T11:53:54.765Z","builtMs":1798458834765,"commit":"d4b5635"};
+const ONEFILE_META = {"repo":"MusabPalaz/OneFile-OS","branch":"main","file":"dist/Windows.html","builtAt":"2026-12-28T12:48:38.410Z","builtMs":1798462118410,"commit":"b06a118"};
 // ===== src/js/00-util.js
 // ---------- small helpers ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -9756,7 +9780,7 @@ const swv = (args, name) => { const i = args.findIndex(a => lc(a) === '/' + name
 // io collects output for pipes and redirection
 function makeIo(T, capture) {
   const io = {
-    lines: [],
+    lines: [], capture,
     print: s => { if (capture) io.lines.push(...String(s).split('\n')); else T.print(s); },
     err: s => T.print(s, T.mode === 'ps' ? 'err' : ''),
     sleep: ms => new Promise(res => {
@@ -9919,8 +9943,20 @@ CMDS.date = (T, a, io) => io.print(sw(a, 't') ? fmtDT(Date.now(), 'cmddate') : `
 CMDS.time = (T, a, io) => { const p = localParts(Date.now()); io.print(sw(a, 't') ? fmtDT(Date.now(), 'time') : `The current time is: ${pad(p.h)}:${pad(p.mi)}:${pad(p.s)}.${pad(randInt(0, 99))}`); };
 CMDS.cmd = (T, a, io, rest) => { const m = rest.match(/^\/[ck]\s+(.*)$/i); if (m) return cmdLine(T, m[1].replace(/^"(.*)"$/, '$1')); T.stack.push('cmd'); io.print(`Microsoft Windows [Version 10.0.${OS.build}.${ST.upd.ubr}]\n(c) Microsoft Corporation. All rights reserved.\n`); };
 CMDS.powershell = CMDS.pwsh = async (T, a, io, rest) => {
-  const m = rest.match(/^(?:-noprofile\s+)?-(?:command|c)\s+(.*)$/i);
-  if (m) { const prev = T.mode; T.mode = 'ps'; if (!T.ps) T.ps = { loc: T.cwd, vars: {}, hist: [] }; await psLine(T, m[1].replace(/^"(.*)"$/, '$1'), io); T.mode = prev; return; }
+  // powershell [-NoProfile] [-ExecutionPolicy Bypass] [-Command ... | -File x.ps1 | -EncodedCommand ...]
+  let r = rest, policy = null, m;
+  while ((m = r.match(/^-(noprofile|nop|nologo|noninteractive|noni|sta|windowstyle|w|executionpolicy|ep|exec)\b\s*/i))) {
+    r = r.slice(m[0].length);
+    if (/^(windowstyle|w|ep|exec|executionpolicy)$/i.test(m[1])) { const v = (r.match(/^\S+\s*/) || [''])[0]; if (/^e/i.test(m[1])) policy = v.trim(); r = r.slice(v.length); }
+  }
+  m = r.match(/^-(command|c|file|f|encodedcommand|enc|ec|e)\s+([\s\S]*)$/i) || (r && !r.startsWith('-') ? [r, 'c', r] : null);
+  if (m) {
+    let cmd = m[2].replace(/^"([\s\S]*)"$/, '$1'); const k = lc(m[1]);
+    if (/^e/.test(k)) { try { const b = atob(cmd.trim()); cmd = ''; for (let i = 0; i + 1 < b.length; i += 2) cmd += String.fromCharCode(b.charCodeAt(i) | (b.charCodeAt(i + 1) << 8)); } catch (e) { return io.err('Cannot process the command because the value specified with -EncodedCommand is not properly encoded. The value must be Base64 encoded.'); } }
+    if (/^f/.test(k)) cmd = '& ' + (/[\\/]/.test(cmd) ? cmd : '.\\' + cmd);
+    const prev = T.mode, ps = T.ps; T.mode = 'ps'; T.ps = { loc: ps ? ps.loc : T.cwd, vars: {}, hist: [], policy };
+    try { await psLine(T, cmd, io); } finally { T.mode = prev; T.ps = ps; } return;
+  }
   T.stack.push(T.mode); psStart(T, false);
 };
 CMDS.start = (T, a, io, rest) => { const r = rest.replace(/^""\s*/, '').trim(); if (!r) { launchApp('cmd', { cwd: T.cwd }); return; } const p = normPath(splitCmd(r).exe, T.cwd); if (getNode(p)) launchExe(p, splitCmd(r).args, { user: T.user, elevated: T.elevated, noPrompt: T.elevated }); else runCommand(r, { elevated: T.elevated }); };
@@ -10709,16 +10745,17 @@ function psTokens(s) {
       if (/\s/.test(ch) && depth <= 0) break;
       j++;
     }
-    out.push(s.slice(i, j)); i = j;
+    const t = s.slice(i, j), p = out[out.length - 1]; i = j;
+    if (p !== undefined && (p.endsWith(',') || t[0] === ',')) out[out.length - 1] = p + t; else out.push(t);   // Name, Id is one argument
   }
   return out;
 }
-const SWITCHES = ['force', 'recurse', 'descending', 'autosize', 'nopassword', 'asplaintext', 'oldest', 'list', 'listlog', 'wrap', 'passthru', 'unique', 'simplematch', 'casesensitive', 'all', 'detailed', 'full', 'examples', 'noprofile', 'informationlevel'];
+const SWITCHES = ['force', 'recurse', 'descending', 'autosize', 'nopassword', 'asplaintext', 'oldest', 'list', 'listlog', 'wrap', 'passthru', 'unique', 'simplematch', 'casesensitive', 'all', 'sum', 'average', 'maximum', 'minimum', 'detailed', 'full', 'examples', 'noprofile', 'informationlevel'];
 function psArgs(tokens) {
   const named = {}, pos = [];
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
-    const m = t.match(/^-([A-Za-z][\w]*)(?::(.*))?$/);
+    const m = typeof t === 'string' && t.match(/^-([A-Za-z][\w]*)(?::(.*))?$/);
     if (m) {
       const k = lc(m[1]);
       if (m[2] !== undefined) named[k] = m[2];
@@ -10729,6 +10766,7 @@ function psArgs(tokens) {
   return { named, pos, get(...names) { for (const n of names) { if (named[lc(n)] !== undefined) return named[lc(n)]; } for (const n of names) { const k = Object.keys(named).find(x => x.length >= 3 && lc(n).startsWith(x)); if (k) return named[k]; } return undefined; } };
 }
 function psVal(v, T) {
+  if (v instanceof PsLit) return v.v;
   if (v === undefined || v === true) return v;
   v = String(v).trim();
   if (/^\$true$/i.test(v)) return true;
@@ -10742,7 +10780,7 @@ function psVal(v, T) {
   if (/^0x[0-9a-f]+$/i.test(v)) return parseInt(v, 16);
   return v;
 }
-const psList = (v, T) => v === undefined ? [] : Array.isArray(v) ? v : splitTop(String(v).replace(/^@\((.*)\)$/, '$1'), ',').map(x => psVal(x, T)).filter(x => x !== '');
+const psList = (v, T) => v === undefined ? [] : v instanceof PsLit ? psArr(v.v) : Array.isArray(v) ? v : splitTop(String(v).replace(/^@\((.*)\)$/, '$1'), ',').map(x => psVal(x, T)).filter(x => x !== '');
 function psHash(s, T) {
   const m = String(s).match(/^@\{([\s\S]*)\}$/);
   if (!m) return null;
@@ -10802,20 +10840,12 @@ async function psLine(T, line, ioOut) {
   T.ps.hist.push(line);
   psScriptBlock(T, line);   // Script Block Logging (4104) / suspicious commands as warnings
   const io = ioOut || makeIo(T, false);
-  let redir = null;
-  const rm = line.match(/^(.*?)\s*(>>|>)\s*("[^"]+"|'[^']+'|[^\s|>]+)\s*$/);
-  if (rm && ((rm[1].match(/["']/g) || []).length % 2 === 0) && !/-(gt|lt|ge|le)\s*$/i.test(rm[1])) { line = rm[1]; redir = { append: rm[2] === '>>', path: rm[3].replace(/["']/g, '') }; }
-  const asg = line.match(/^\$(\w+)\s*=\s*(.+)$/);
-  if (asg) { T.ps.vars[lc(asg[1])] = await psPipeline(T, asg[2], io); return; }
-  const out = await psPipeline(T, line, io);
-  if (out === undefined) return;
-  const text = psFormat(out, T);
-  if (redir) {
-    const p = psResolve(T, redir.path);
-    try { const old = getNode(p); fsWrite(p, (redir.append && old && old.text ? old.text : '') + text.replace(/\n+$/, '') + '\r\n', T.tok()); } catch (e) { psErr(io, 'out-file', e.message, 'OpenError: (:) [Out-File], UnauthorizedAccessException', 'FileOpenFailure'); }
-    return;
-  }
-  if (text) io.print(text.replace(/\n+$/, '') + (out.length && typeof out[0] === 'object' ? '\n' : ''));
+  try {
+    await psRun(T, line, io, out => {
+      const text = psFormat(out, T);
+      if (text) io.print(text.replace(/\n+$/, '') + (out.length && out[0] !== null && typeof out[0] === 'object' ? '\n' : ''));
+    });
+  } catch (e) { if (!e.quiet) psErr(io, line.split(/\s/)[0], e.message || String(e), e.cat, e.fq); }
 }
 async function psPipeline(T, line, io) {
   const stages = splitTop(line, '|').map(s => s.trim()).filter(Boolean);
@@ -10827,29 +10857,25 @@ async function psPipeline(T, line, io) {
   return data;
 }
 async function psStage(T, stage, input, io, last) {
-  // literals and variables
-  if (/^(["']).*\1$/.test(stage)) return [psVal(stage, T)];
-  if (/^-?\d+(\.\d+)?$/.test(stage)) return [+stage];
-  if (/^\$env:(\w+)$/i.test(stage)) { const v = envGet(envVars(T.user, T.env), stage.slice(5)); return v === undefined ? [] : [v]; }
   if (/^\$psversiontable$/i.test(stage)) return [PSO('Hashtable', { PSVersion: '5.1.26100.2161', PSEdition: 'Desktop', BuildVersion: '10.0.26100.2161', CLRVersion: '4.0.30319.42000', WSManStackVersion: '3.0' }, null, ['PSVersion', 'PSEdition', 'BuildVersion', 'CLRVersion', 'WSManStackVersion'])];
-  if (/^\$(\w+)$/.test(stage)) { const v = T.ps.vars[lc(stage.slice(1))]; return v === undefined ? [] : v; }
-  if (/^\$(\w+)\.(\w+)$/.test(stage)) { const [, n, p] = stage.match(/^\$(\w+)\.(\w+)$/); const v = T.ps.vars[lc(n)] || []; if (lc(p) === 'count') return [v.length]; return v.map(o => getp(o, p)); }
-  // (Get-Something).Property  ->  run the command, then take that property of each result
-  const sub = stage.match(/^\((.+)\)\.(\w+)$/);
-  if (sub) {
-    const v = await psPipeline(T, sub[1], makeIo(T, true));
-    if (v === undefined) return undefined;
-    if (lc(sub[2]) === 'count') return [v.length];
-    return v.filter(o => o && typeof o === 'object').map(o => getp(o, sub[2]));
+  if (psIsExpr(stage)) {
+    try { const v = await psEval(T, psAst(stage), io); return v === null || v === undefined ? [] : Array.isArray(v) ? v : [v]; }
+    catch (e) { if (!e.quiet) psErr(io, stage.length > 60 ? stage.slice(0, 57) + '...' : stage, e.message || String(e), e.cat, e.fq); return undefined; }
   }
+  if (/^&\s*/.test(stage)) stage = stage.replace(/^&\s*/, '').replace(/^(["'])(.+?)\1/, (m, q, x) => /\s/.test(x) ? '"' + x + '"' : x);   // the call operator
   const toks = psTokens(stage);
   let name = lc(toks[0]);
   name = ALIAS[name] || name;
-  const a = psArgs(toks.slice(1));
+  const a = psArgs(await psPreArgs(T, toks.slice(1), io));
   const f = PSC[name];
   if (f) {
     try { const r = await f(T, a, input, io, stage); return r === undefined ? [] : r; }
-    catch (e) { psErr(io, toks[0], e.message || String(e), e.cat, e.fq); return undefined; }
+    catch (e) { if (!e.quiet) psErr(io, toks[0], e.message || String(e), e.cat, e.fq); return undefined; }
+  }
+  // .\script.ps1
+  if (/\.ps1["']?$/i.test(toks[0]) && /[\\/]/.test(toks[0]) && getNode(psResolve(T, toks[0]))) {
+    try { return await psScriptFile(T, psResolve(T, toks[0]), a.pos, io); }
+    catch (e) { if (!e.quiet) psErr(io, toks[0], e.message, e.cat, e.fq); return undefined; }
   }
   // external commands (ipconfig, ping, whoami ...): found as program files like Windows does, then other programs
   const t0 = toks[0].replace(/"/g, '');
@@ -11284,9 +11310,10 @@ PSC['sort-object'] = (T, a, input) => {
 };
 PSC['measure-object'] = (T, a, input) => {
   const prop = a.get('property') || a.pos[0];
-  const vals = prop ? (input || []).map(r => +getp(r, String(psVal(prop, T)))).filter(v => !isNaN(v)) : [];
+  const calc = ['sum', 'average', 'maximum', 'minimum'].some(k => a.get(k)), nums = !prop && calc;
+  const vals = prop || nums ? (input || []).map(r => +(prop ? getp(r, String(psVal(prop, T))) : r)).filter(v => !isNaN(v)) : [];
   const o = { Count: (input || []).length, Average: '', Sum: '', Maximum: '', Minimum: '', Property: prop ? String(psVal(prop, T)) : '' };
-  if (prop && vals.length) Object.assign(o, { Average: vals.reduce((x, y) => x + y, 0) / vals.length, Sum: vals.reduce((x, y) => x + y, 0), Maximum: Math.max(...vals), Minimum: Math.min(...vals) });
+  if ((prop || nums) && vals.length) Object.assign(o, { Average: vals.reduce((x, y) => x + y, 0) / vals.length, Sum: vals.reduce((x, y) => x + y, 0), Maximum: Math.max(...vals), Minimum: Math.min(...vals) });
   return [PSO('GenericMeasureInfo', o, null, ['Count', 'Average', 'Sum', 'Maximum', 'Minimum', 'Property'])];
 };
 PSC['group-object'] = (T, a, input) => {
@@ -11350,6 +11377,185 @@ PSC['get-filehash'] = (T, a, input) => {
   }
   return out;
 };
+
+// ===== src/js/33-psx.js
+// ---------- PowerShell expressions and statements: 2 + 3, "text $x", $a.Count, ;, if, foreach, for, while, .ps1 ----------
+class PsLit { constructor(v) { this.v = v; } toString() { return Array.isArray(this.v) ? this.v.map(psNum).join(' ') : psNum(this.v); } }
+const psNum = v => typeof v === 'number' ? String(+v.toPrecision(15)) : Array.isArray(v) ? v.map(psNum).join(' ') : psStr(v);
+// end index of the bracket that opens at i (quotes are skipped)
+function psMatch(s, i) {
+  const o = s[i], c = { '(': ')', '{': '}', '[': ']' }[o]; let d = 0, q = null;
+  for (let j = i; j < s.length; j++) {
+    const ch = s[j];
+    if (q) { if (ch === '`' && q === '"') j++; else if (ch === q) q = null; continue; }
+    if (ch === '"' || ch === "'") q = ch; else if (ch === o) d++; else if (ch === c && !--d) return j;
+  }
+  throw psFail(`Missing closing '${c}' in statement block or type definition.`, 'ParserError: (:) [], ParentContainsErrorRecordException', 'MissingEndCurlyBrace');
+}
+const PS_OPS = /^-(eq|ne|gt|ge|lt|le|i?like|notlike|c?like|i?match|notmatch|contains|notcontains|in|notin|replace|creplace|split|join|and|or|xor|not|f|is|band|bor|bxor)\b/i;
+function psLex(s) {
+  const out = []; let i = 0; const isVal = t => t && ['num', 'str', 'dq', 'var', 'paren', 'arr', 'hash', 'sub', 'dot', 'call', 'idx', 'static'].includes(t.t);
+  const syn = () => psFail(`Unexpected token '${s.slice(i, i + 12)}' in expression or statement.`, 'ParserError: (:) [], ParentContainsErrorRecordException', 'UnexpectedToken');
+  while (i < s.length) {
+    if (/\s/.test(s[i])) { i++; continue; }
+    const p = out[out.length - 1], adj = isVal(p) && i === p.e, r = s.slice(i); let m, t;
+    const br = (k, off) => { const e = psMatch(s, i + off); t = { t: k, src: s.slice(i + off + 1, e), e: e + 1 }; };
+    if (adj && (m = r.match(/^\.(\w+)(\()?/))) { if (m[2]) { br('call', m[0].length - 1); t.name = m[1]; } else t = { t: 'dot', name: m[1], e: i + m[0].length }; }
+    else if (adj && r[0] === '[') br('idx', 0);
+    else if (r[0] === "'") { m = r.match(/^'((?:[^']|'')*)'/); if (!m) throw syn(); t = { t: 'str', v: m[1].replace(/''/g, "'"), e: i + m[0].length }; }
+    else if (r[0] === '"') { let j = 1, q = ''; while (j < r.length && r[j] !== '"') { if (r[j] === '`') { q += r[j] + (r[j + 1] || ''); j += 2; } else if (r.startsWith('$(', j)) { const e = psMatch(r, j + 1); q += r.slice(j, e + 1); j = e + 1; } else q += r[j++]; } if (j >= r.length) throw psFail('The string is missing the terminator: ".', 'ParserError: (:) [], ParentContainsErrorRecordException', 'TerminatorExpectedAtEndOfString'); t = { t: 'dq', v: q, e: i + j + 1 }; }
+    else if (r.startsWith('$(')) br('sub', 1); else if (r.startsWith('@(')) br('arr', 1); else if (r.startsWith('@{')) { br('hash', 1); t.src = '@{' + t.src + '}'; }
+    else if ((m = r.match(/^\$(?:\{([^}]+)\}|((?:env|script|global):\w+|\w+|\?))/i))) t = { t: 'var', name: m[1] || m[2], e: i + m[0].length };
+    else if (r[0] === '(') br('paren', 0); else if (r[0] === '{') br('block', 0);
+    else if ((m = r.match(/^\[([\w.]+)(\[\])?\](?:::(\w+)(\()?)?/))) { if (m[3]) { if (m[4]) br('static', m[0].length - 1); else t = { t: 'static', e: i + m[0].length }; t.type = m[1]; t.name = m[3]; } else t = { t: 'cast', type: m[1] + (m[2] || ''), e: i + m[0].length }; }
+    else if ((m = r.match(/^(0x[\da-f]+|\d+(?:\.\d+)?)(kb|mb|gb|tb)?(?![\w])/i))) t = { t: 'num', v: Number(m[1]) * ({ kb: 1024, mb: 1048576, gb: 1073741824, tb: 1099511627776 }[lc(m[2] || '')] || 1), e: i + m[0].length };
+    else if ((m = r.match(PS_OPS))) t = { t: 'op', v: '-' + lc(m[1]), e: i + m[0].length };
+    else if ((m = r.match(/^(\.\.|\+\+|--|[-+*\/%,!])/))) t = { t: 'op', v: m[1] === '!' ? '-not' : m[1], e: i + m[0].length };
+    else throw syn();
+    out.push(t); i = t.e;
+  }
+  return out;
+}
+const PS_LEVELS = [['-and', '-or', '-xor'], ['-band', '-bor', '-bxor'], ['-eq', '-ne', '-gt', '-ge', '-lt', '-le', '-like', '-ilike', '-clike', '-notlike', '-match', '-imatch', '-notmatch', '-contains', '-notcontains', '-in', '-notin', '-replace', '-creplace', '-split', '-join', '-is'], ['+', '-'], ['*', '/', '%'], ['-f'], ['..'], [',']];
+function psParseExpr(src) {
+  const k = psLex(src); let i = 0; const op = l => k[i] && k[i].t === 'op' && l.includes(k[i].v);
+  const bin = lv => { if (lv >= PS_LEVELS.length) return un(); let a = bin(lv + 1); while (op(PS_LEVELS[lv])) { const o = k[i++].v; if (o === ',') { const l = [a]; do l.push(bin(lv + 1)); while (op([',']) && ++i); a = { t: 'list', l }; } else a = { t: 'bin', o, a, b: bin(lv + 1) }; } return a; };
+  const un = () => { if (op(['-not', '-', '+', '-split', '-join', ','])) { const o = k[i++].v; return { t: 'un', o, a: un() }; } if (k[i] && k[i].t === 'cast') { const c = k[i++].type; return { t: 'cast', c, a: un() }; } return post(); };
+  const post = () => { let a = k[i++]; if (!a || a.t === 'op' || ['dot', 'idx', 'call'].includes(a.t)) throw psFail('You must provide a value expression.', 'ParserError: (:) [], ParentContainsErrorRecordException', 'ExpectedValueExpression'); while (k[i] && ['dot', 'idx', 'call'].includes(k[i].t)) a = Object.assign({ a }, k[i++]); return a; };
+  const r = bin(0); if (i < k.length) throw psFail(`Unexpected token '${src.slice(k[i - 1].e).trim().slice(0, 20)}' in expression or statement.`, 'ParserError: (:) [], ParentContainsErrorRecordException', 'UnexpectedToken'); return r;
+}
+const psCache = new Map(), psAst = s => { let a = psCache.get(s); if (!a) { a = psParseExpr(s); if (psCache.size > 400) psCache.clear(); psCache.set(s, a); } return a; };
+const psTruthy = v => Array.isArray(v) ? (v.length > 1 || (v.length === 1 && psTruthy(v[0]))) : !!v;
+const psOne = l => !l || !l.length ? null : l.length === 1 ? l[0] : l;
+const psArr = v => v == null ? [] : Array.isArray(v) ? v : [v];
+function psVar(T, n) { const l = lc(n).replace(/^(script|global):/, ''); if (l.startsWith('env:')) return envGet(envVars(T.user, T.env), l.slice(4)) ?? null; if (l === 'true') return true; if (l === 'false') return false; if (l === 'null') return null; if (l === 'pid') return T.ps.proc || 4120; if (l === 'home') return 'C:\\Users\\' + T.user; if (l === 'pwd') return T.ps.loc; if (l === '?') return !T.ps.failed; const v = T.ps.vars[l]; return v === undefined ? null : Array.isArray(v) && !v.__keep ? psOne(v) : v; }
+const psKeep = v => { if (Array.isArray(v) && !v.__keep) { v = v.slice(); Object.defineProperty(v, '__keep', { value: true }); } return v; };
+const PS_ESC = { n: '\n', t: '\t', r: '\r', 0: '\0', a: '', b: '' };
+async function psInterp(T, s, io) {
+  let o = ''; for (let i = 0; i < s.length;) {
+    if (s[i] === '`') { const c = s[i + 1] || ''; o += PS_ESC[c] ?? c; i += 2; continue; }
+    if (s.startsWith('$(', i)) { const e = psMatch(s, i + 1); o += psNum(psOne(await psCollect(T, s.slice(i + 2, e), io)) ?? ''); i = e + 1; continue; }
+    const m = s[i] === '$' && s.slice(i).match(/^\$(?:\{([^}]+)\}|((?:env:)?\w+))/i); if (m) { o += psNum(psVar(T, m[1] || m[2]) ?? ''); i += m[0].length; continue; }
+    o += s[i++];
+  } return o;
+}
+const psB64 = { enc: b => btoa(Array.from(b, x => String.fromCharCode(x)).join('')), dec: s => Array.from(atob(s), c => c.charCodeAt(0)) };
+const psFormatOp = (f, a) => String(f).replace(/\{(\d+)(?:,(-?\d+))?(?::([^}]*))?\}/g, (_, i, w, s) => { let v = a[+i]; const m = s && s.match(/^([NnFfPpXxDd])(\d*)$/); if (m) { const d = m[2] === '' ? 2 : +m[2]; v = /n/i.test(m[1]) ? Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : /f/i.test(m[1]) ? Number(v).toFixed(d) : /p/i.test(m[1]) ? (v * 100).toFixed(d) + ' %' : /x/i.test(m[1]) ? Number(v).toString(16).toUpperCase().padStart(+m[2] || 0, '0') : String(v).padStart(+m[2] || 0, '0'); } v = psNum(v ?? ''); return w ? (w < 0 ? v.padEnd(-w) : v.padStart(+w)) : v; });
+function psBin(o, a, b) {
+  const n = x => { const v = x === null || x === '' ? 0 : x === true ? 1 : x === false ? 0 : Number(x); if (isNaN(v)) throw psFail(`Cannot convert value "${psNum(x)}" to type "System.Int32". Error: "Input string was not in a correct format."`, 'InvalidArgument: (:) [], RuntimeException', 'InvalidCastFromStringToInteger'); return v; };
+  const eq = (x, y) => typeof x === 'number' && y !== null && !isNaN(+y) ? x === +y : x == null || y == null ? x == y : lc(psNum(x)) === lc(psNum(y)), cmp = (x, y) => typeof x === 'number' ? x - n(y) : lc(psNum(x)).localeCompare(lc(psNum(y))), re = (y, f = 'i') => { try { return new RegExp(psNum(y), f); } catch (e) { throw psFail(`parsing "${psNum(y)}" - invalid pattern.`, 'OperationStopped', 'System.ArgumentException'); } };
+  const flt = f => Array.isArray(a) ? a.filter(f) : f(a);
+  switch (o) {
+    case '+': return Array.isArray(a) ? a.concat(psArr(b)) : typeof a === 'string' ? a + psNum(b ?? '') : a == null ? b : n(a) + n(b);
+    case '-': return n(a) - n(b); case '*': return typeof a === 'string' ? a.repeat(Math.min(10000, n(b))) : n(a) * n(b); case '%': return n(a) % n(b);
+    case '/': if (!n(b)) throw psFail('Attempted to divide by zero.', 'NotSpecified: (:) [], RuntimeException', 'RuntimeException'); return n(a) / n(b);
+    case '..': { const x = Math.trunc(n(a)), y = Math.trunc(n(b)); return Array.from({ length: Math.min(50000, Math.abs(y - x) + 1) }, (_, i) => x + (y >= x ? i : -i)); }
+    case '-f': return psFormatOp(a, psArr(b)); case '-band': return n(a) & n(b); case '-bor': return n(a) | n(b); case '-bxor': return n(a) ^ n(b); case '-xor': return psTruthy(a) !== psTruthy(b);
+    case '-eq': return flt(x => eq(x, b)); case '-ne': return flt(x => !eq(x, b)); case '-gt': return flt(x => cmp(x, b) > 0); case '-ge': return flt(x => cmp(x, b) >= 0); case '-lt': return flt(x => cmp(x, b) < 0); case '-le': return flt(x => cmp(x, b) <= 0);
+    case '-like': case '-ilike': case '-clike': return flt(x => wildRe(psNum(b)).test(psNum(x ?? ''))); case '-notlike': return flt(x => !wildRe(psNum(b)).test(psNum(x ?? '')));
+    case '-match': case '-imatch': return flt(x => re(b).test(psNum(x ?? ''))); case '-notmatch': return flt(x => !re(b).test(psNum(x ?? '')));
+    case '-contains': return psArr(a).some(x => eq(x, b)); case '-notcontains': return !psArr(a).some(x => eq(x, b)); case '-in': return psArr(b).some(x => eq(x, a)); case '-notin': return !psArr(b).some(x => eq(x, a));
+    case '-replace': case '-creplace': { const [p, r = ''] = psArr(b), f = x => psNum(x).replace(re(p, o === '-replace' ? 'gi' : 'g'), psNum(r)); return Array.isArray(a) ? a.map(f) : f(a ?? ''); }
+    case '-split': return psArr(a).flatMap(x => psNum(x).split(re(psArr(b)[0]))); case '-join': return psArr(a).map(psNum).join(psNum(b)); case '-is': return typeof a === ({ int: 'number', string: 'string', bool: 'boolean' }[lc(String(b))] || 'object');
+  }
+  throw psFail(`The operator '${o}' is not supported in Windows Lab.`);
+}
+function psCast(c, v) {
+  c = lc(c).replace(/^system\./, ''); if (/\[\]$/.test(c)) return psArr(v).map(x => psCast(c.slice(0, -2), x));
+  if (/^(int|int32|int64|long)$/.test(c)) { const n = Number(v); if (isNaN(n)) throw psFail(`Cannot convert value "${psNum(v)}" to type "System.Int32". Error: "Input string was not in a correct format."`, 'InvalidArgument: (:) [], RuntimeException', 'InvalidCastFromStringToInteger'); const f = Math.floor(n), d = n - f; return d === 0.5 ? (f % 2 ? f + 1 : f) : Math.round(n); }
+  if (/^(double|decimal|float)$/.test(c)) return Number(v); if (c === 'string') return psNum(v ?? ''); if (c === 'bool') return psTruthy(v); if (c === 'char') return typeof v === 'number' ? String.fromCharCode(v) : String(v)[0]; if (c === 'array') return psArr(v); return v;
+}
+function psStatic(t, n, a) {
+  t = lc(t).replace(/^system\./, ''); n = lc(n);
+  if (t === 'math') { if (n === 'pi') return Math.PI; if (n === 'round') return +Number(a[0]).toFixed(+(a[1] || 0)); const f = { max: 'max', min: 'min', abs: 'abs', floor: 'floor', ceiling: 'ceil', pow: 'pow', sqrt: 'sqrt', truncate: 'trunc' }[n]; if (f) return Math[f](...a.map(Number)); }
+  if (t === 'datetime' && ['now', 'today', 'utcnow'].includes(n)) return PSC['get-date']()[0]; if (t === 'environment') { const v = { username: () => RT.session ? RT.session.user : MASTER, machinename: () => ST.hostname, newline: () => '\r\n', osversion: () => 'Microsoft Windows NT 10.0.26100.0' }[n]; if (v) return v(); }
+  if (t === 'guid' && n === 'newguid') return lc(guid()).replace(/[{}]/g, ''); if (/encoding$/.test(t)) return { __enc: n }; if (t === 'convert') { if (n === 'tobase64string') return psB64.enc(psArr(a[0])); if (n === 'frombase64string') return psB64.dec(String(a[0])); if (n === 'toint32') return parseInt(a[0], a[1] || 10); if (n === 'tostring') return Number(a[0]).toString(a[1] || 10); }
+  if (t === 'string') { if (n === 'isnullorempty') return !a[0]; if (n === 'join') return psArr(a[1]).map(psNum).join(a[0]); }
+  throw psFail(`Unable to find type or member [${t}]::${n} in Windows Lab.`, 'InvalidOperation', 'TypeNotFound');
+}
+function psMethod(v, n, a) {
+  n = lc(n);
+  if (v && v.__enc) { const u = v.__enc === 'unicode'; if (n === 'getbytes') { const b = []; if (u) for (const c of String(a[0])) { const x = c.charCodeAt(0); b.push(x & 255, x >> 8); } else b.push(...new TextEncoder().encode(String(a[0]))); return b; } if (n === 'getstring') { const b = psArr(a[0]); return u ? b.reduce((s, x, i) => i % 2 ? s : s + String.fromCharCode(x | (b[i + 1] << 8)), '') : new TextDecoder().decode(new Uint8Array(b)); } }
+  if (n === 'tostring') return psNum(v); if (n === 'gettype') return PSO('Type', { IsPublic: true, IsSerial: true, Name: Array.isArray(v) ? 'Object[]' : typeof v === 'number' ? (Number.isInteger(v) ? 'Int32' : 'Double') : typeof v === 'string' ? 'String' : typeof v === 'boolean' ? 'Boolean' : v && v.__t || 'Object', BaseType: Array.isArray(v) ? 'System.Array' : 'System.Object' }, ['IsPublic', 'IsSerial', 'Name', 'BaseType']);
+  if (Array.isArray(v) && n === 'contains') return v.includes(a[0]);
+  if (typeof v === 'string') { const s = v, A = a.map(psNum); const F = { toupper: () => s.toUpperCase(), tolower: () => s.toLowerCase(), trim: () => s.trim(), trimstart: () => s.trimStart(), trimend: () => s.trimEnd(), substring: () => s.substr(+a[0], a[1] === undefined ? undefined : +a[1]), replace: () => s.split(A[0]).join(A[1]), split: () => s.split(A[0] || ' '), contains: () => s.includes(A[0]), startswith: () => s.startsWith(A[0]), endswith: () => s.endsWith(A[0]), indexof: () => s.indexOf(A[0]), padleft: () => s.padStart(+a[0], A[1] || ' '), padright: () => s.padEnd(+a[0], A[1] || ' '), tochararray: () => [...s] }; if (F[n]) return F[n]();
+    const d = n.match(/^add(days|hours|minutes|seconds)$/); if (d && !isNaN(Date.parse(s))) { const x = Date.parse(s) + a[0] * { days: 864e5, hours: 36e5, minutes: 6e4, seconds: 1e3 }[d[1]], w = new Date(x); return w.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + ' ' + w.toLocaleTimeString('en-US'); } }
+  throw psFail(`Method invocation failed because [${typeof v === 'string' ? 'System.String' : v && v.__t || 'System.Object'}] does not contain a method named '${n}'.`, `InvalidOperation: (${n}:String) [], RuntimeException`, 'MethodNotFound');
+}
+const psMember = (v, n) => { const l = lc(n); if (Array.isArray(v)) return l === 'count' || l === 'length' ? v.length : psOne(v.map(x => getp(x, n)).filter(x => x !== undefined)); if (l === 'count' && (v == null || typeof v !== 'object' || getp(v, n) === undefined)) return v == null ? 0 : 1; const r = getp(v, n); return r === undefined ? null : r; };
+const psArgsOf = async (T, src, io) => src.trim() ? psArr2(await psEval(T, psAst(src), io), src) : [];
+const psArr2 = (v, src) => psAst(src).t === 'list' ? v : [v];
+async function psEval(T, n, io) {
+  switch (n.t) {
+    case 'num': case 'str': return n.v; case 'dq': return psInterp(T, n.v, io); case 'var': return psVar(T, n.name); case 'block': return `{${n.src}}`;
+    case 'paren': case 'sub': return psOne(await psCollect(T, n.src, io)); case 'arr': return psKeep(n.src.trim() ? await psCollect(T, n.src, io) : []);
+    case 'hash': { const o = {}; for (const part of splitTop(n.src.slice(2, -1), /[;\n]/)) { const m = part.match(/^\s*["']?([\w ]+?)["']?\s*=\s*([\s\S]+?)\s*$/); if (m) o[m[1]] = psOne(await psCollect(T, m[2], io)); } return PSO('Hashtable', o, null, Object.keys(o)); }
+    case 'list': { const o = []; for (const x of n.l) o.push(await psEval(T, x, io)); return o; }
+    case 'dot': return psMember(await psEval(T, n.a, io), n.name); case 'call': return psMethod(await psEval(T, n.a, io), n.name, await psArgsOf(T, n.src, io));
+    case 'idx': { const v = await psEval(T, n.a, io), i = await psEval(T, psAst(n.src), io); if (v == null) throw psFail('Cannot index into a null array.', 'InvalidOperation: (:) [], RuntimeException', 'NullArray'); if (typeof v === 'object' && !Array.isArray(v) && typeof i === 'string') return getp(v, i) ?? null; const l = typeof v === 'string' ? [...v] : psArr(v), g = k => l[k < 0 ? l.length + k : k] ?? null; return Array.isArray(i) ? i.map(g).filter(x => x !== null) : g(+i); }
+    case 'static': return psStatic(n.type, n.name, n.src !== undefined ? await psArgsOf(T, n.src, io) : []); case 'cast': return psCast(n.c, await psEval(T, n.a, io));
+    case 'un': { const v = await psEval(T, n.a, io); return n.o === '-not' ? !psTruthy(v) : n.o === '-' ? -v : n.o === '+' ? +v : n.o === '-join' ? psArr(v).map(psNum).join('') : n.o === '-split' ? psNum(v).trim().split(/\s+/) : psArr(v); }
+    case 'bin': { const a = await psEval(T, n.a, io); if (n.o === '-and') return psTruthy(a) && psTruthy(await psEval(T, n.b, io)); if (n.o === '-or') return psTruthy(a) || psTruthy(await psEval(T, n.b, io)); return psBin(n.o, a, await psEval(T, n.b, io)); }
+  }
+  throw psFail('Unexpected expression.');
+}
+// a pipeline stage that starts like a value is an expression, everything else is a command
+const psIsExpr = s => /^(["'$(@[!]|-?\d|-not\b|-join\b|-split\b)/i.test(s) && !/^\$\w+\s*[-+*\/]?=[^=]/.test(s) && !/^["'][^"']*["']\s+[^-+*\/%.,\s]/.test(s) && !/^\d+\w*[a-z]\w*\b/i.test(s.replace(/^\d+(\.\d+)?(kb|mb|gb|tb)\b/i, '1'));
+const psStmts = src => { const out = []; let cur = '', q = null, d = 0; for (let i = 0; i < src.length; i++) { const c = src[i]; if (q) { cur += c; if (c === '`' && q === '"') cur += src[++i] || ''; else if (c === q) q = null; continue; } if (c === '"' || c === "'") { q = c; cur += c; continue; } if (c === '#' && !d && (!cur || /\s$/.test(cur))) { while (i < src.length && src[i] !== '\n') i++; i--; continue; } if ('({['.includes(c)) d++; if (')}]'.includes(c)) d--; if (d <= 0 && (c === ';' || c === '\n')) { if (c === '\n' && /[|,]\s*$|`\s*$/.test(cur)) { cur = cur.replace(/`\s*$/, '') + ' '; continue; } out.push(cur); cur = ''; continue; } cur += c === '\r' ? '' : c; } out.push(cur);
+  const r = []; for (const s of out.map(x => x.trim()).filter(Boolean)) if (/^(else|elseif)\b/i.test(s) && r.length) r[r.length - 1] += ' ' + s; else r.push(s); return r; };
+const psCollect = async (T, src, io) => { const o = [], e = await psRun(T, src, io, v => { for (const x of v) o.push(x); }); if (e === 'err') throw Object.assign(new Error('__quiet'), { quiet: true }); return o; };
+// runs statements; emit gets the output values. Result: undefined | 'break' | 'continue' | 'return' | 'err'
+async function psRun(T, src, io, emit) {
+  for (const s of psStmts(src)) { if (T.cancel) return 'err'; const r = await psStatement(T, s, io, emit); if (r) return r; }
+}
+async function psStatement(T, s, io, emit) {
+  const block = i => { const b = s.indexOf('{', i); if (b < 0) throw psFail('Missing statement block.', 'ParserError: (:) [], ParentContainsErrorRecordException', 'MissingStatementBlock'); const e = psMatch(s, b); return [s.slice(b + 1, e), e + 1]; }, cond = i => { const b = s.indexOf('(', i), e = psMatch(s, b); return [s.slice(b + 1, e), e + 1]; }, test = async c => psTruthy(psOne(await psCollect(T, c, io))); let m, guard = 0;
+  if (/^(break|continue|return)\b/i.test(s)) { const w = lc(s.match(/^\w+/)[0]), v = s.slice(w.length).trim(); if (v) emit(await psCollect(T, v, io)); return w; }
+  if (/^if\s*\(/i.test(s)) { let i = 0; for (;;) { const [c, a] = cond(i), [b, e] = block(a); if (await test(c)) return psRun(T, b, io, emit); const r = s.slice(e).match(/^\s*(elseif\s*(?=\()|else\s*(?=\{))/i); if (!r) return; if (/^\s*else\s*$/i.test(r[0])) return psRun(T, block(e)[0], io, emit); i = e; } }
+  const loop = async b => { const r = await psRun(T, b, io, emit); if (++guard % 50 === 0 && !(await io.sleep(0))) return 'err'; if (guard > 100000) return 'err'; return r === 'continue' ? undefined : r; };
+  if ((m = s.match(/^foreach\s*\(\s*\$(\w+)\s+in\s+/i))) { const [c, a] = cond(0), [b] = block(a), l = await psCollect(T, c.replace(/^\s*\$\w+\s+in\s+/i, ''), io); for (const x of l.flat()) { T.ps.vars[lc(m[1])] = psKeep([x]).length && Array.isArray(x) ? psKeep(x) : x === null ? [] : [x]; const r = await loop(b); if (r === 'break') break; if (r) return r; } return; }
+  if (/^while\s*\(/i.test(s)) { const [c, a] = cond(0), [b] = block(a); while (await test(c)) { const r = await loop(b); if (r === 'break') break; if (r) return r; } return; }
+  if (/^do\s*\{/i.test(s)) { const [b, e] = block(0), [c] = cond(e), un = /^\s*until/i.test(s.slice(e)); do { const r = await loop(b); if (r === 'break') break; if (r) return r; } while ((await test(c)) !== un); return; }
+  if (/^for\s*\(/i.test(s)) { const [c, a] = cond(0), [b] = block(a), [x = '', y = '', z = ''] = splitTop(c, ';'); await psRun(T, x, io, () => {}); while (!y.trim() || await test(y)) { const r = await loop(b); if (r === 'break') break; if (r) return r; await psRun(T, z, io, () => {}); } return; }
+  if ((m = s.match(/^\$(\w+)(\+\+|--)$/))) { const v = +(psVar(T, m[1]) || 0) + (m[2] === '++' ? 1 : -1); T.ps.vars[lc(m[1])] = [v]; return; }
+  if ((m = s.match(/^\$env:(\w+)\s*=\s*([\s\S]+)$/i))) { T.env = Object.assign({}, T.env, { [m[1].toUpperCase()]: psNum(psOne(await psCollect(T, m[2], io)) ?? '') }); return; }
+  if ((m = s.match(/^(?:\[[\w.\[\]]+\]\s*)?\$(\w+)\s*([-+*\/]?)=(?!=)\s*([\s\S]+)$/))) { const l = await psCollect(T, m[3], io), k = lc(m[1]); if (m[2]) { const v = psBin(m[2], psVar(T, m[1]), psOne(l)); T.ps.vars[k] = Array.isArray(v) ? psKeep(v) : [v]; } else T.ps.vars[k] = /^\s*@\(/.test(m[3]) || (l.length === 1 && Array.isArray(l[0])) ? psKeep(l.flat()) : l; return; }
+  let redir = null; const rm = s.match(/^([\s\S]*?)\s*(>>|>)\s*("[^"]+"|'[^']+'|[^\s|>]+)\s*$/); let line = s;
+  if (rm && ((rm[1].match(/["']/g) || []).length % 2 === 0) && !/[-=]\s*$/.test(rm[1])) { line = rm[1]; redir = { append: rm[2] === '>>', path: rm[3].replace(/["']/g, '') }; }
+  const out = await psPipeline(T, line, io); T.ps.failed = out === undefined; if (out === undefined) return T.cancel ? 'err' : undefined;
+  if (!redir) { emit(out.map(x => typeof x === 'number' && !Number.isInteger(x) && psIsExpr(line) ? psNum(x) : x)); return; }
+  const p = psResolve(T, redir.path);
+  try { const old = getNode(p); fsWrite(p, (redir.append && old && old.text ? old.text : '') + psFormat(out, T).replace(/\n+$/, '') + '\r\n', T.tok()); } catch (e) { psErr(io, 'out-file', e.message, 'OpenError: (:) [Out-File], UnauthorizedAccessException', 'FileOpenFailure,Microsoft.PowerShell.Commands.OutFileCommand'); }
+}
+// $x, ($a + $b) and "text $x" as arguments of a command
+async function psPreArgs(T, toks, io) {
+  const out = [];
+  for (const t of toks) {
+    const dyn = /^\((?!Get-PSReadLineOption)/i.test(t) || /^\$\(/.test(t) || (/^\$(?!env:|true\b|false\b|null\b|_)\w/i.test(t)) || /^\$_/.test(t) || (/^"/.test(t) && /[$`]/.test(t)) || /^\[[\w.]+\]::/.test(t) || (/^[^'"{@(\-$]/.test(t) && /\$(?!env:)\w/i.test(t));
+    if (!dyn) { out.push(t); continue; }
+    try { const bare = /^[^"($\[]/.test(t) || /^\$\w+[\\\/:]/.test(t), v = bare ? await psInterp(T, t, io) : await psEval(T, psAst(t), makeQuiet(T)); out.push(new PsLit(v)); } catch (e) { out.push(t); }
+  }
+  return out;
+}
+const makeQuiet = T => Object.assign(makeIo(T, true), { err: () => {} });
+async function psBlockFor(T, body, x, io) { const old = T.ps.vars._; T.ps.vars._ = Array.isArray(x) ? psKeep(x) : [x]; try { return await psCollect(T, body, io); } finally { T.ps.vars._ = old; } }
+const psBody = stage => { const b = stage.indexOf('{'); return b < 0 ? null : stage.slice(b + 1, psMatch(stage, b)).trim(); };
+const psSimpleCond = c => c.replace(/^\{\s*|\s*\}$/g, '').split(/\s+-(?:and|or)\s+/i).every(t => /^(?:-not\s+|!)?\(?(?:\$_\.?[\w.]*|[\w.]+)\)?(?:\s+-\w+\s+(?:"[^"$]*"|'[^']*'|[\w.*\\:-]+|\$(?:true|false|null))(?:\s*,\s*(?:"[^"$]*"|'[^']*'|[\w.*-]+))*)?$/i.test(t.trim()));
+PSC['where-object'] = (old => async (T, a, input, io, stage) => { const c = stage.replace(/^\S+\s*/, ''), b = psBody(c); if (b == null || psSimpleCond(c)) return old(T, a, input, io, stage); const out = []; for (const x of input || []) if (psTruthy(psOne(await psBlockFor(T, b, x, io)))) out.push(x); return out; })(PSC['where-object']);
+PSC['foreach-object'] = async (T, a, input, io, stage) => { const b = psBody(stage), out = []; if (b == null) { const p = psStr(psVal(a.get('membername') || a.pos[0], T)); return (input || []).map(x => getp(x, p)).filter(x => x !== undefined); } for (const x of input || []) { if (T.cancel) break; out.push(...await psBlockFor(T, b, x, io)); } return out; };
+PSC['write-output'] = (T, a) => a.pos.flatMap(x => psArr(psVal(x, T))); PSC['write-host'] = (T, a) => [a.pos.map(x => psNum(psVal(x, T))).join(' ')];
+PSC['start-sleep'] = async (T, a, i, io) => { const ms = a.get('milliseconds', 'm'); await io.sleep(ms !== undefined ? +psVal(ms, T) : 1000 * +psVal(a.get('seconds', 's') || a.pos[0] || 1, T)); return []; };
+// ---------- scripts ----------
+const psPolicy = T => T.ps.policy || ST.cfg.psPolicy || 'Restricted';
+PSC['get-executionpolicy'] = (T, a) => a.get('list') ? ['MachinePolicy', 'UserPolicy', 'Process', 'CurrentUser', 'LocalMachine'].map(s => PSO('ExecPolicy', { Scope: s, ExecutionPolicy: s === 'Process' ? T.ps.policy || 'Undefined' : s === 'LocalMachine' ? ST.cfg.psPolicy || 'Undefined' : 'Undefined' }, ['Scope', 'ExecutionPolicy'])) : [psPolicy(T)];
+PSC['set-executionpolicy'] = (T, a) => { const p = psStr(psVal(a.get('executionpolicy') || a.pos[0], T)), v = ['Restricted', 'AllSigned', 'RemoteSigned', 'Unrestricted', 'Bypass', 'Undefined'].find(x => lc(x) === lc(p)), sc = lc(psStr(psVal(a.get('scope') || 'LocalMachine', T))); if (!v) throw psFail(`Cannot bind parameter 'ExecutionPolicy'. Cannot convert value "${p}" to type "Microsoft.PowerShell.ExecutionPolicy".`, 'InvalidArgument: (:) [Set-ExecutionPolicy], ParameterBindingException', 'CannotConvertArgumentNoMessage'); if (sc === 'process') T.ps.policy = v; else { if (sc === 'localmachine' && !T.elevated) throw psFail("Access to the registry key 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\PowerShell\\1\\ShellIds\\Microsoft.PowerShell' is denied. To change the execution policy for the default (LocalMachine) scope, start Windows PowerShell with the \"Run as administrator\" option.", 'PermissionDenied: (:) [Set-ExecutionPolicy], UnauthorizedAccessException', 'System.UnauthorizedAccessException'); ST.cfg.psPolicy = v === 'Undefined' ? undefined : v; cfgChanged(); } };
+async function psScriptFile(T, p, args, io) {
+  const n = getNode(p); if (psPolicy(T) === 'Restricted' || psPolicy(T) === 'AllSigned') throw psFail(`File ${canonical(p)} cannot be loaded because running scripts is disabled on this system. For more information, see about_Execution_Policies at https:/go.microsoft.com/fwlink/?LinkID=135170.`, 'SecurityError: (:) [], PSSecurityException', 'UnauthorizedAccess');
+  if (!canAccess(p, T.tok(), A.R)) throw psFail(`Access to the path '${p}' is denied.`, 'PermissionDenied', 'UnauthorizedAccess'); psScriptBlock(T, n.text || ''); const old = T.ps.vars; T.ps.vars = Object.assign({}, old, { args: psKeep(args.map(x => x instanceof PsLit ? x.v : psVal(x, T))) }); const out = [];
+  try { await psRun(T, String(n.text || ''), io, v => { if (io.capture) out.push(...v); else { const t = psFormat(v, T); if (t) io.print(t.replace(/\n+$/, '') + (v.length && v[0] !== null && typeof v[0] === 'object' ? '\n' : '')); } }); } finally { T.ps.vars = old; } return out;
+}
+// Remove-Item a.txt, b.txt
+for (const n of ['remove-item', 'get-content', 'get-item', 'stop-process', 'stop-service', 'start-service']) if (PSC[n]) PSC[n] = (old => async (T, a, ...r) => { const v = a.pos[0]; if (typeof v !== 'string' || !/,/.test(v) || splitTop(v, ',').length < 2) return old(T, a, ...r); const out = []; for (const x of splitTop(v, ',')) { a.pos[0] = x; out.push(...(await old(T, a, ...r) || [])); } return out; })(PSC[n]);
 
 // ===== src/js/34-taskmgr.js
 // ---------- Task Manager ----------
@@ -15002,6 +15208,8 @@ function edgeUrl(input) {
   const s = String(input || '').trim();
   if (!s) return null;
   if (/^edge:\/\//i.test(s)) return EDGE_HOME;
+  if (/^[a-z]:[\\/]/i.test(s)) return 'file:///' + s.replace(/\\/g, '/');   // a file of this PC
+  if (/^file:\/\//i.test(s)) return s;
   if (/^https?:\/\//i.test(s)) return s;
   const hostCandidate = s.split(/[/:?]/)[0];
   if (!/\s/.test(s) && typeof isIntranetHost === 'function' && isIntranetHost(hostCandidate)) return 'http://' + s;
@@ -15043,6 +15251,7 @@ function openEdge(c) {
       view.appendChild(r.el);
       return;
     }
+    if (/^file:/i.test(u)) { filePage(u); return; }
     const q = /bing\.com\/search\?q=([^&]*)/.exec(u);
     win.setTitle((q ? decodeURIComponent(q[1].replace(/\+/g, ' ')) + ' - Search' : edgeHost(u)) + ' - Microsoft Edge');
     if (edgeBlocked(u)) {
@@ -15053,6 +15262,17 @@ function openEdge(c) {
     }
     // sandbox: the page can't navigate the lab itself away; links that open new windows go to the real browser
     view.appendChild(h('iframe', { src: u, sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox', referrerpolicy: 'no-referrer', title: 'web page' }));
+  }
+  // files of this PC: pictures, web pages (without scripts), text and folders
+  function filePage(u) {
+    const p = decodeURIComponent(u.replace(/^file:\/+/i, '')).replace(/\//g, '\\').replace(/^([a-z]:)$/i, '$1\\'), n = getNode(p), e = extOf(p);
+    win.setTitle((baseName(p) || p) + ' - Microsoft Edge');
+    if (!n || !canAccess(p, makeToken(c.user, c.elevated), A.R)) { view.appendChild(h('div', { class: 'eblock' }, icon('edge'), h('h2', null, n ? 'Your file couldn\u2019t be accessed' : 'Your file couldn\u2019t be found'), h('p', null, n ? 'You do not have permission to open this file.' : 'It may have been moved, edited, or deleted.'), h('p', { class: 'small muted' }, n ? 'ERR_ACCESS_DENIED' : 'ERR_FILE_NOT_FOUND'))); return; }
+    if (n.d) { view.appendChild(h('div', { class: 'efile' }, h('h2', null, `Index of ${canonical(p)}`), Object.values(n.c).sort((a, b) => !!b.d - !!a.d || a.n.localeCompare(b.n)).map(x => h('div', null, h('a', { onclick: () => nav('file:///' + joinPath(p, x.n).replace(/\\/g, '/')) }, x.n + (x.d ? '/' : '')))))); return; }
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].includes(e)) { view.appendChild(h('div', { class: 'eimg' }, h('img', { src: n.imgData || photosSampleAsset(p, n).url, alt: n.n }))); return; }
+    if (['html', 'htm'].includes(e)) { view.appendChild(h('iframe', { srcdoc: n.text || '', sandbox: '', title: n.n })); return; }
+    if (n.text != null) { view.appendChild(h('pre', { class: 'efile' }, n.text)); return; }
+    view.appendChild(h('div', { class: 'eblock' }, icon('edge'), h('h2', null, n.n), h('p', null, 'Edge can\u2019t show this type of file.')));
   }
   function homePage() {
     const s = h('input', { placeholder: 'Search the web (for example: what is svchost.exe)', spellcheck: 'false' });
@@ -26166,6 +26386,9 @@ function wsComputeIoSeries(pkts, bucketSec = 1) {
   const list = Array.isArray(pkts) ? pkts : [];
   if (!list.length) return { bucketSec, buckets: [], maxPkts: 0, maxBytes: 0 };
   const t0 = list[0].ts || 0;
+  // long captures get a wider interval (like Wireshark's Interval setting), so quiet times stay visible as gaps
+  const span = Math.max(...list.map(p => p.ts || t0)) - t0;
+  bucketSec = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600, 7200, 21600, 43200, 86400].find(b => b >= bucketSec && span / 1000 / b < 100) || 604800;
   const map = new Map();
   let maxIdx = 0;
   for (const p of list) {
@@ -26180,12 +26403,7 @@ function wsComputeIoSeries(pkts, bucketSec = 1) {
     b.byProto[pr] = (b.byProto[pr] || 0) + 1;
   }
   const buckets = [];
-  const capBuckets = Math.min(maxIdx / bucketSec + 1, 120);
-  if (capBuckets <= 60) {
-    for (let s = 0; s <= maxIdx; s += bucketSec) buckets.push(map.get(s) || { sec: s, totalPkts: 0, totalBytes: 0, byProto: {} });
-  } else {
-    for (const k of [...map.keys()].sort((a, b) => a - b)) buckets.push(map.get(k));
-  }
+  for (let s = 0; s <= maxIdx; s += bucketSec) buckets.push(map.get(s) || { sec: s, totalPkts: 0, totalBytes: 0, byProto: {} });
   const maxPkts = Math.max(1, ...buckets.map(b => b.totalPkts));
   const maxBytes = Math.max(1, ...buckets.map(b => b.totalBytes));
   return { bucketSec, buckets, maxPkts, maxBytes };
@@ -26346,12 +26564,13 @@ function openWsEndpoints(parentWin, getSourcePkts, onApplyFilter) {
   return sw;
 }
 
+const ivText = s => s < 60 ? `${s} s` : s < 3600 ? `${s / 60} min` : s < 86400 ? `${s / 3600} h` : `${s / 86400} d`;
 function openWsIoGraph(parentWin, getSourcePkts) {
   const sw = openWin({ title: 'I/O Graphs - Wireshark', icon: 'wireshark', app: 'ws-stats', parent: parentWin, w: 740, h: 420, minW: 520, minH: 300 });
   let limitFilter = false;
   let metric = 'pkts';
   const chk = h('input', { type: 'checkbox' });
-  const metSel = h('select', { class: 'ws-sel' }, h('option', { value: 'pkts' }, 'Packets / sec'), h('option', { value: 'bytes' }, 'Bytes / sec'));
+  const metSel = h('select', { class: 'ws-sel' }, h('option', { value: 'pkts' }, 'Packets / interval'), h('option', { value: 'bytes' }, 'Bytes / interval'));
   const chartBox = h('div', { class: 'ws-io-box' });
   const summaryEl = h('div', { class: 'small muted' });
 
@@ -26373,7 +26592,7 @@ function openWsIoGraph(parentWin, getSourcePkts) {
     const svg = `<svg class="ws-io-svg" viewBox="0 0 ${W} ${H}"><line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ch}" stroke="#94a3b8" stroke-width="1"/><line x1="${padL}" y1="${padT + ch}" x2="${W - padR}" y2="${padT + ch}" stroke="#94a3b8" stroke-width="1"/><text x="${padL - 6}" y="${padT + 8}" font-size="10" fill="#64748b" text-anchor="end">${maxV}</text><text x="${padL - 6}" y="${padT + ch}" font-size="10" fill="#64748b" text-anchor="end">0</text><text x="${padL}" y="${H - 6}" font-size="10" fill="#64748b">0s</text><text x="${W - padR}" y="${H - 6}" font-size="10" fill="#64748b" text-anchor="end">${io.buckets.length ? io.buckets[io.buckets.length - 1].sec + 's' : '0s'}</text>${bars}</svg>`;
     clear(chartBox);
     chartBox.innerHTML = svg;
-    summaryEl.textContent = `Packets: ${pkts.length}  ·  Buckets: ${io.buckets.length} (1s interval)  ·  Peak: ${maxV} ${metric === 'bytes' ? 'bytes/s' : 'pkts/s'}`;
+    summaryEl.textContent = `Packets: ${pkts.length}  ·  Buckets: ${io.buckets.length} (${ivText(io.bucketSec)} interval)  ·  Peak: ${maxV} ${metric === 'bytes' ? 'bytes' : 'packets'} per interval`;
   }
   chk.addEventListener('change', () => { limitFilter = !!chk.checked; draw(); });
   metSel.addEventListener('change', () => { metric = metSel.value; draw(); });
@@ -27305,6 +27524,7 @@ function openWireshark(c) {
   });
 
   const statPkts = limit => (limit ? getFiltered() : packets);
+  const setFilter = expr => { ui.filterExpr = expr; filterInp.value = expr; renderAll(); };
   bStats.onclick = e => {
     e.stopPropagation();
     const r = bStats.getBoundingClientRect();
@@ -29292,6 +29512,253 @@ function openAutoruns(c) {
   return win;
 }
 
+// ===== src/js/60-ad.js
+// ---------- Active Directory tools (RSAT): Active Directory Users and Computers (dsa.msc),
+//            Group Policy Management (gpmc.msc) and the ActiveDirectory PowerShell module ----------
+// The lab simulates one small domain, example.com with the domain controller DC01. Nothing is sent over a network.
+const AD_DOM = 'example.com', AD_NB = 'EXAMPLE', AD_DC = 'DC01.example.com', AD_SID = 'S-1-5-21-3623811015-3361044348-30300820', AD_DN = 'DC=example,DC=com';
+Object.assign(IC, {
+  ou: '<path d="M2 6.5A1.5 1.5 0 0 1 3.5 5h5l2 2h10A1.5 1.5 0 0 1 22 8.5V18a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 18z" fill="#e8a822"/><path d="M2 9h20v9a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 18z" fill="#ffc83d"/><path d="M8 11h4v6H8zM12 11h4v6h-4z" fill="#fff" stroke="#3a6fb6"/>',
+  domain: '<path d="M12 3l9 16H3z" fill="#fff3c4" stroke="#a07a18" stroke-width="1.3"/><path d="M12 9l4.5 8h-9z" fill="#4a7fc0"/>',
+  userdis: '<circle cx="12" cy="8" r="4" fill="#9aa3ad"/><path d="M4 21c.8-4.8 3.9-7.2 8-7.2s7.2 2.4 8 7.2z" fill="#9aa3ad"/><circle cx="17.5" cy="17.5" r="5" fill="#fff" stroke="#6b7480"/><path d="M17.5 14.8v5M15.3 17.8l2.2 2.2 2.2-2.2" stroke="#3c4550" stroke-width="1.5" fill="none"/>',
+  pcdis: '<rect x="6" y="2.5" width="12" height="19" rx="1.5" fill="#e4e6ea" stroke="#9aa3ad"/><rect x="8.5" y="5" width="7" height="1.6" fill="#9aa3ad"/><circle cx="17.5" cy="17.5" r="5" fill="#fff" stroke="#6b7480"/><path d="M17.5 14.8v5M15.3 17.8l2.2 2.2 2.2-2.2" stroke="#3c4550" stroke-width="1.5" fill="none"/>',
+  gpo: '<path d="M6 2.5h9l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1-1.5z" fill="#fff" stroke="#5a6b80"/><path d="M8 8h6M8 11h8M8 14h5" stroke="#8aa1bb" stroke-width="1.3"/><path d="M16 13l5 1.8v2.7c0 2.3-2 3.7-5 4.7-3-1-5-2.4-5-4.7v-2.7z" fill="#d79b16"/>',
+  gpolink: '<path d="M6 2.5h9l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1-1.5z" fill="#fff" stroke="#5a6b80"/><path d="M8 8h6M8 11h8" stroke="#8aa1bb" stroke-width="1.3"/><path d="M16 11l5 1.8v2.7c0 2.3-2 3.7-5 4.7-3-1-5-2.4-5-4.7v-2.7z" fill="#d79b16"/><rect x="1.5" y="13.5" width="9" height="9" rx="1" fill="#fff" stroke="#6f747c"/><path d="M4 20.5c0-3 1.5-4 4-4M6.3 14.7L8.2 16.5 6.3 18.3" stroke="#2f7bd8" stroke-width="1.4" fill="none"/>',
+});
+const AD_FIXED = { Builtin: 'Container', Computers: 'Container', 'Domain Controllers': 'Organizational Unit', Users: 'Container' };
+// the settings that a GPO of the lab can hold
+const AD_SETTINGS = [
+  ['c', 'Policies/Administrative Templates/System/Removable Storage Access', 'All Removable Storage classes: Deny all access', 'Computers that get this policy cannot read from or write to USB flash drives and other removable storage.'],
+  ['c', 'Policies/Administrative Templates/Windows Components/AutoPlay Policies', 'Turn off AutoPlay', 'No program starts by itself when a drive is connected.'],
+  ['c', 'Policies/Administrative Templates/Windows Components/Windows PowerShell', 'Turn on PowerShell Script Block Logging', 'PowerShell writes the script text to the event log (event 4104).'],
+  ['c', 'Policies/Administrative Templates/System/Audit Process Creation', 'Include command line in process creation events', 'Event 4688 also shows the command line of the new process.'],
+  ['c', 'Policies/Administrative Templates/Windows Components/Microsoft Defender Antivirus', 'Turn off Microsoft Defender Antivirus', 'Leave this setting on Not Configured or Disabled. Attackers like to enable it.'],
+  ['u', 'Policies/Administrative Templates/Control Panel', 'Prohibit access to Control Panel and PC settings', 'Users cannot open Settings and Control Panel.'],
+  ['u', 'Policies/Administrative Templates/System', 'Prevent access to the command prompt', 'Users cannot start cmd.exe. PowerShell is not blocked by this setting.'],
+  ['u', 'Policies/Administrative Templates/Control Panel/Personalization', 'Password protect the screen saver', 'After the waiting time the user must sign in again.'],
+];
+const AD_PW = [['Enforce password history', '24 passwords remembered'], ['Maximum password age', '90 days'], ['Minimum password age', '1 days'], ['Minimum password length', '12 characters'], ['Password must meet complexity requirements', 'Enabled'], ['Store passwords using reversible encryption', 'Disabled']];
+const AD_LOCK = [['Account lockout duration', '15 minutes'], ['Account lockout threshold', '5 invalid logon attempts'], ['Reset account lockout counter after', '15 minutes']];
+function adSeed() {
+  const now = Date.now(), day = 864e5; let rid = 1104;
+  const U = (name, sam, ou, desc, o = {}) => Object.assign({ t: 'user', name, sam, ou, desc, rid: rid++, en: true, mail: `${sam}@${AD_DOM}`, title: '', dept: ou.split('/').pop(), created: now - 400 * day, pwSet: now - (20 + rid % 50) * day, last: now - (rid % 5) * 36e5 - 5e6, bad: 0, locked: false }, o);
+  const G = (name, ou, desc, members, o = {}) => Object.assign({ t: 'group', name, sam: name, ou, desc, rid: rid++, scope: 'Global', kind: 'Security', members, created: now - 400 * day }, o);
+  const C = (name, ou, desc, o = {}) => Object.assign({ t: 'computer', name, sam: name + '$', ou, desc, rid: rid++, en: true, os: 'Windows 11 Pro', osv: '10.0 (26100)', created: now - 300 * day, pwSet: now - (3 + rid % 25) * day, last: now - (rid % 4) * 36e5 - 9e6 }, o);
+  const B = (name, r, desc, members = []) => G(name, 'Builtin', desc, members, { rid: r, scope: 'Builtin local' }), W = (name, r, desc, members = [], scope = 'Global') => G(name, 'Users', desc, members, { rid: r, scope });
+  return {
+    ous: ['Company', 'Company/Finance', 'Company/IT', 'Company/Sales'].map(p => ({ p, desc: { Company: 'All departments' }[p] || '', prot: true, created: now - 400 * day })),
+    objs: [
+      U('Anna Miller', 'a.miller', 'Company/Finance', 'Accounting', { title: 'Accountant' }), U('Tom Baker', 't.baker', 'Company/Finance', 'Controlling', { title: 'Controller' }),
+      U('Emma Clark', 'e.clark', 'Company/Finance', 'Accounting (disabled)', { en: false, title: 'Accountant', last: now - 47 * day, pwSet: now - 120 * day }), U('James Reed', 'j.reed', 'Company/Finance', 'Head of Finance', { title: 'Head of Finance' }),
+      G('Finance_RW', 'Company/Finance', 'Folder Reports: Modify', ['a.miller', 'j.reed']), G('Finance_RO', 'Company/Finance', 'Folder Reports: Read', ['t.baker']), C('PC-FIN-01', 'Company/Finance', 'Room 2.14'), C('PC-FIN-02', 'Company/Finance', 'Room 2.15'),
+      U('Mark Evans', 'm.evans', 'Company/IT', 'Help desk', { title: 'Support Engineer' }), U('Alice Young', 'a.young', 'Company/IT', 'System administration', { title: 'System Administrator' }), U('Alice Young (Admin)', 'adm.young', 'Company/IT', 'Admin account, no e-mail', { title: '', mail: '' }), U('svc_backup', 'svc_backup', 'Company/IT', 'Service account of the backup software', { mail: '', never: true, pwSet: now - 900 * day, spn: 'backup/FS01.example.com' }),
+      G('IT_Helpdesk', 'Company/IT', 'May reset passwords', ['m.evans']), C('PC-IT-01', 'Company/IT', 'Room 1.03'), C('FS01', 'Company/IT', 'File server', { os: 'Windows Server 2025 Standard' }),
+      U('Mia Carter', 'm.carter', 'Company/Sales', 'Sales office', { title: 'Sales Manager' }), U('Oliver Hill', 'o.hill', 'Company/Sales', 'Field sales', { title: 'Sales Representative', locked: true, bad: 5 }), G('Sales_RW', 'Company/Sales', 'Folder Sales: Modify', ['m.carter', 'o.hill']), G('VPN_Users', 'Company/Sales', 'May use the VPN', ['o.hill', 'a.young']), C('NB-SAL-01', 'Company/Sales', 'Notebook'), C('NB-SAL-02', 'Company/Sales', 'Notebook, lost', { en: false }),
+      C('DC01', 'Domain Controllers', 'First domain controller', { os: 'Windows Server 2025 Standard', rid: 1000 }), C('DC02', 'Domain Controllers', 'Second domain controller', { os: 'Windows Server 2025 Standard', rid: 1103 }),
+      U('Administrator', 'Administrator', 'Users', 'Built-in account for administering the computer/domain', { rid: 500, mail: '', dept: '' }), U('Guest', 'Guest', 'Users', 'Built-in account for guest access to the computer/domain', { rid: 501, en: false, mail: '', dept: '', last: null }), U('krbtgt', 'krbtgt', 'Users', 'Key Distribution Center Service Account', { rid: 502, en: false, mail: '', dept: '', last: null }),
+      W('Domain Admins', 512, 'Designated administrators of the domain', ['Administrator', 'adm.young']), W('Domain Users', 513, 'All domain users', ['*']), W('Domain Guests', 514, 'All domain guests', ['Guest']), W('Domain Computers', 515, 'All workstations and servers joined to the domain'), W('Domain Controllers', 516, 'All domain controllers in the domain', ['DC01$', 'DC02$']),
+      W('Schema Admins', 518, 'Designated administrators of the schema', [], 'Universal'), W('Enterprise Admins', 519, 'Designated administrators of the enterprise', ['Administrator'], 'Universal'), W('Group Policy Creator Owners', 520, 'Members in this group can modify group policy for the domain', ['Administrator']), W('Protected Users', 525, 'Members of this group are afforded additional protections against authentication security threats', ['adm.young']), W('DnsAdmins', 1101, 'DNS Administrators Group', [], 'Domain local'),
+      B('Administrators', 544, 'Administrators have complete and unrestricted access to the computer/domain', ['Domain Admins', 'Enterprise Admins', 'Administrator']), B('Users', 545, 'Users are prevented from making accidental or intentional system-wide changes', ['Domain Users']), B('Account Operators', 548, 'Members can administer domain user and group accounts'), B('Server Operators', 549, 'Members can administer domain servers'), B('Backup Operators', 551, 'Backup Operators can override security restrictions for the sole purpose of backing up or restoring files', ['svc_backup']), B('Remote Desktop Users', 555, 'Members in this group are granted the right to logon remotely'), B('Event Log Readers', 573, 'Members of this group can read event logs from local machine'),
+    ],
+    gpos: [
+      { name: 'Default Domain Policy', id: '31B2F340-016D-11D2-945F-00C04FB984F9', links: [{ to: '', enf: false, on: true }], flt: ['Authenticated Users'], set: {}, pw: true, created: now - 410 * day, mod: now - 200 * day, ver: 5 },
+      { name: 'Default Domain Controllers Policy', id: '6AC1786C-016F-11D2-945F-00C04FB984F9', links: [{ to: 'Domain Controllers', enf: false, on: true }], flt: ['Authenticated Users'], set: {}, created: now - 410 * day, mod: now - 410 * day, ver: 1 },
+      { name: 'GPO Finance: USB', id: '8C2E4B1A-6D3F-4E57-9A10-5B7C2D9E4F61', links: [{ to: 'Company/Finance', enf: false, on: true }], flt: ['Authenticated Users'], set: { 0: 'en', 1: 'en' }, created: now - 90 * day, mod: now - 30 * day, ver: 3 },
+      { name: 'GPO Sales: VPN', id: '2F9D7C35-1B84-4A6E-B0C2-91E3A7D5F848', links: [{ to: 'Company/Sales', enf: false, on: true }], flt: ['VPN_Users'], set: { 7: 'en' }, created: now - 80 * day, mod: now - 80 * day, ver: 1 },
+      { name: 'GPO Test: PowerShell logging', id: 'D41A6E90-73C8-4F2B-8E5D-0C6B9A2F1E37', links: [], flt: ['Authenticated Users'], set: { 2: 'en', 3: 'en' }, created: now - 6 * day, mod: now - 6 * day, ver: 1 },
+    ],
+  };
+}
+const AD = () => ST.ad || (ST.ad = adSeed());
+const adSave = () => { saveState(); bus.emit('ad'); };
+const adFind = q => { q = lc(String(q).replace(/^EXAMPLE\\/i, '')); return AD().objs.find(o => lc(o.sam) === q || lc(o.name) === q || lc(adDn(o)) === q || lc(adSid(o)) === q); };
+const adOuDn = p => p ? p.split('/').reverse().map(x => (AD_FIXED[x] === 'Container' ? 'CN=' : 'OU=') + x).join(',') + ',' + AD_DN : AD_DN;
+const adDn = o => `CN=${o.name},${adOuDn(o.ou)}`;
+const adSid = o => o.scope === 'Builtin local' ? 'S-1-5-32-' + o.rid : `${AD_SID}-${o.rid}`;
+const adIcon = o => o.t === 'user' ? (o.en ? 'userico' : 'userdis') : o.t === 'group' ? 'group' : o.t === 'computer' ? (o.en ? 'pc' : 'pcdis') : o.t === 'ou' ? 'ou' : 'folder';
+const adType = o => o.t === 'user' ? 'User' : o.t === 'group' ? `${o.kind} Group - ${o.scope}` : o.t === 'computer' ? 'Computer' : o.type;
+const adGroupsOf = o => AD().objs.filter(g => g.t === 'group' && (g.members.includes(o.sam) || (g.members[0] === '*' && o.t === 'user' && o.sam !== 'Guest') || (g.rid === 515 && o.t === 'computer' && o.ou !== 'Domain Controllers')));
+const adMembers = g => g.members[0] === '*' ? AD().objs.filter(o => o.t === 'user' && o.sam !== 'Guest') : g.rid === 515 ? AD().objs.filter(o => o.t === 'computer' && o.ou !== 'Domain Controllers') : g.members.map(m => adFind(m)).filter(Boolean);
+function adPwOk(pw) { const k = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(r => r.test(pw)).length; return pw.length >= 12 && k >= 3; }
+const AD_PW_ERR = 'Windows cannot set the password because:\n\nThe password does not meet the password policy requirements. Check the minimum password length, password complexity and password history requirements.\n\n(Default Domain Policy: 12 characters, 3 of 4 character types)';
+function adNew(o) {
+  const A = AD(); o.sam = String(o.sam || '').trim(); o.name = String(o.name || '').trim(); if (!o.name || !o.sam) throw new Error('A value is required.');
+  if (adFind(o.sam) || A.objs.some(x => lc(x.name) === lc(o.name) && x.ou === o.ou)) throw new Error('The object already exists.');
+  A.objs.push(Object.assign({ rid: Math.max(1103, ...A.objs.map(x => x.rid)) + 1, desc: '', created: Date.now() }, o.t === 'group' ? { scope: 'Global', kind: 'Security', members: [] } : { en: true, last: null, pwSet: Date.now(), locked: false, bad: 0 }, o)); adSave(); return A.objs[A.objs.length - 1];
+}
+function adDelete(o) { const A = AD(); if (o.rid < 1000 || o.ou === 'Domain Controllers') throw new Error('You do not have sufficient privileges to delete this object, or this object is protected.'); A.objs = A.objs.filter(x => x !== o); for (const g of A.objs) if (g.members) g.members = g.members.filter(m => m !== o.sam); adSave(); }
+const adStamp = t => t ? fmtDT(t) : '<Never>';
+
+// ===== Active Directory Users and Computers =====
+function openAduc(c) {
+  const win = openWin({ title: 'Active Directory Users and Computers', icon: 'domain', app: 'dsa', proc: c.pid, w: 940, h: 560 });
+  const st = { node: 'Company/Finance' }; let lv = null; const err = e => errBox(e.message || e, win, 'Active Directory Domain Services');
+  const F = mmcFrame(win, { noActions: true, refresh: () => show(st.node), help: `Active Directory Users and Computers manages the users, groups, computers and organizational units (OUs) of a domain.\n\nWindows Lab simulates the domain ${AD_DOM} with the domain controller DC01. The security events of these changes (4720, 4724, 4725, 4728...) are written on the domain controller, not on this PC.`, actionMenu: () => nodeMenu(st.node) });
+  const kids = p => AD().ous.filter(o => o.p.split('/').slice(0, -1).join('/') === p).sort((a, b) => a.p.localeCompare(b.p)).map(o => ({ key: o.p, label: o.p.split('/').pop(), icon: 'ou', kids: () => kids(o.p) }));
+  const roots = () => [{ key: '#root', label: `Active Directory Users and Computers [${AD_DC}]`, icon: 'domain', kids: [{ key: '#q', label: 'Saved Queries', icon: 'folder', leaf: true },
+    { key: '', label: AD_DOM, icon: 'domain', kids: () => [...Object.keys(AD_FIXED).map(k => ({ key: k, label: k, icon: AD_FIXED[k] === 'Container' ? 'folder' : 'ou', leaf: true })), ...kids('')].sort((a, b) => a.label.localeCompare(b.label)) }] }];
+  const tv = treeView({ roots, open: ['#root', '', 'Company'], sel: st.node, onSelect: n => show(n.key), onContext: (n, e) => { const m = nodeMenu(n.key); if (m.length) contextMenu(e.clientX, e.clientY, m); } });
+  F.tree.appendChild(tv.el); F.tree.style.width = '260px';
+  const rowsOf = p => p === '#root' ? [{ t: 'c', key: '#q', name: 'Saved Queries', type: '', desc: 'Folder to store your favorite queries' }, { t: 'c', key: '', name: AD_DOM, type: 'Domain', desc: '' }] : p === '#q' ? []
+    : [...(p === '' ? Object.keys(AD_FIXED).map(k => ({ t: AD_FIXED[k] === 'Container' ? 'c' : 'ou', key: k, name: k, type: AD_FIXED[k], desc: { Computers: 'Default container for upgraded computer accounts', 'Domain Controllers': 'Default container for domain controllers', Users: 'Default container for upgraded user accounts' }[k] || '' })) : []),
+      ...AD().ous.filter(o => o.p.split('/').slice(0, -1).join('/') === p).map(o => ({ t: 'ou', key: o.p, name: o.p.split('/').pop(), type: 'Organizational Unit', desc: o.desc })), ...AD().objs.filter(o => o.ou === p)];
+  const rank = { c: 0, ou: 0, user: 1, group: 2, computer: 3 };
+  function show(p) {
+    st.node = p; clear(F.center); win.setTitle('Active Directory Users and Computers');
+    lv = listView({ keyOf: r => r.sam || r.key || r.name, sortable: true, columns: [{ key: 'name', label: 'Name', w: 210 }, { key: 'type', label: 'Type', w: 190, fmt: adType }, { key: 'desc', label: 'Description', w: 330 }],
+      iconOf: adIcon, rowClass: r => r.en === false ? 'dimrow' : '', empty: 'There are no items to show in this view.',
+      onOpen: r => r.sam ? adProps(r, win) : (tv.expandPath(r.key.split('/').map((x, i, a) => a.slice(0, i).join('/'))), tv.select(r.key)), onDelete: s => s[0] && s[0].sam && del(s[0]),
+      onContext: (r, e) => contextMenu(e.clientX, e.clientY, r.sam ? objMenu(r) : nodeMenu(r.key)), onBgContext: e => { const m = nodeMenu(p); if (m.length) contextMenu(e.clientX, e.clientY, m); } });
+    const rows = rowsOf(p); lv.setRows(rows.sort((a, b) => rank[a.t] - rank[b.t])); F.center.appendChild(lv.el);
+  }
+  async function del(o) { if (await confirmBox(`Are you sure you want to delete the ${adType(o).split(' - ')[0]} named '${o.name}'?`, win, 'Active Directory Domain Services')) try { adDelete(o); } catch (e) { err(e); } }
+  function nodeMenu(p) {
+    if (p[0] === '#') return []; const canNew = p !== 'Builtin', ou = AD().ous.find(o => o.p === p);
+    return [...(canNew ? [{ label: 'New User...', icon: 'userico', action: () => adNewUser(p, win) }, { label: 'New Group...', icon: 'group', action: () => adNewGroup(p, win) }, { label: 'New Computer...', icon: 'pc', action: async () => { const n = await promptBox({ title: 'New Object - Computer', label: 'Computer name:', parent: win }); if (n) try { adNew({ t: 'computer', name: n.toUpperCase(), sam: n.toUpperCase() + '$', ou: p, os: '', osv: '' }); } catch (e) { err(e); } } }] : []),
+      ...(!AD_FIXED[p] ? [{ label: 'New Organizational Unit...', icon: 'ou', action: async () => { const n = await promptBox({ title: 'New Object - Organizational Unit', label: 'Name:', parent: win }); if (!n) return; const q = p ? p + '/' + n : n; if (AD().ous.some(o => lc(o.p) === lc(q)) || /[\/,]/.test(n)) return err('The object already exists or the name is not valid.'); AD().ous.push({ p: q, desc: '', prot: false, created: Date.now() }); adSave(); } }] : []), { sep: 1 },
+      ...(ou ? [{ label: 'Delete', icon: 'del', action: async () => { if (ou.prot) return err(`You do not have sufficient privileges to delete ${ou.p.split('/').pop()}, or this object is protected from accidental deletion.`); if (AD().objs.some(o => o.ou === p || o.ou.startsWith(p + '/')) || AD().ous.some(o => o.p.startsWith(p + '/'))) return err('The container is not empty.'); AD().ous = AD().ous.filter(o => o !== ou); st.node = p.split('/').slice(0, -1).join('/'); adSave(); } }] : []), { label: 'Refresh', icon: 'refresh', action: () => show(p) }];
+  }
+  function objMenu(o) {
+    const acct = o.t !== 'group';
+    return [{ label: 'Add to a group...', action: async () => { const g = await adPickGroup(win); if (g) { if (!g.members.includes(o.sam)) g.members.push(o.sam); adSave(); infoBox('The Add to Group operation was successfully completed.', win, 'Active Directory Domain Services'); } } },
+      acct ? { label: o.en ? 'Disable Account' : 'Enable Account', action: () => { if (o.sam === 'krbtgt') return err('Access is denied.'); o.en = !o.en; adSave(); infoBox(`Object ${o.name} has been ${o.en ? 'enabled' : 'disabled'}.`, win, 'Active Directory Domain Services'); } } : null,
+      o.t === 'user' ? { label: 'Reset Password...', action: () => adResetPw(o, win) } : null, { label: 'Move...', action: async () => { const t = await adPickOu(win); if (t != null) { o.ou = t; adSave(); } } }, { sep: 1 },
+      { label: 'Delete', icon: 'del', action: () => del(o) }, { sep: 1 }, { label: 'Properties', icon: 'props', bold: true, action: () => adProps(o, win) }].filter(Boolean);
+  }
+  win.on('ad', () => { tv.draw(); show(st.node); }); show(st.node); return win;
+}
+const adBtns = (...b) => h('div', { class: 'btns' }, b.map(([t, f, p]) => h('button', { class: 'btn' + (p ? ' primary' : ''), onclick: f }, t)));
+function adNewUser(ou, parent) {
+  dialogWin({ title: 'New Object - User', parent, w: 440, h: 460, build(win, done) {
+    const f = { first: h('input'), last: h('input'), full: h('input'), sam: h('input'), pw: h('input', { type: 'password' }), pw2: h('input', { type: 'password' }) }, must = h('input', { type: 'checkbox', checked: true }), dis = h('input', { type: 'checkbox' });
+    const sync = () => { f.full.value = `${f.first.value} ${f.last.value}`.trim(); if (f.last.value) f.sam.value = lc((f.first.value[0] ? f.first.value[0] + '.' : '') + f.last.value).replace(/\s/g, ''); }; f.first.oninput = f.last.oninput = sync;
+    const ok = () => { if (f.pw.value !== f.pw2.value) return errBox('The passwords you typed do not match.', win, 'Active Directory Domain Services'); if (!adPwOk(f.pw.value)) return errBox(AD_PW_ERR, win, 'Active Directory Domain Services'); try { adNew({ t: 'user', name: f.full.value, sam: f.sam.value, ou, dept: ou.split('/').pop(), mail: `${f.sam.value}@${AD_DOM}`, must: must.checked, en: !dis.checked }); done(true); } catch (e) { errBox(e.message, win, 'Active Directory Domain Services'); } };
+    win.body.appendChild(h('div', { class: 'dlg' }, h('div', { class: 'small muted' }, `Create in:  ${AD_DOM}/${ou}`), h('div', { class: 'form' }, 'First name:', f.first, 'Last name:', f.last, 'Full name:', f.full, 'User logon name:', h('div', { class: 'row' }, f.sam, h('span', null, '@' + AD_DOM))), h('div', { class: 'sep' }), h('div', { class: 'form' }, 'Password:', f.pw, 'Confirm password:', f.pw2), h('div', { class: 'col' }, h('label', { class: 'ck' }, must, 'User must change password at next logon'), h('label', { class: 'ck' }, dis, 'Account is disabled')), h('div', { style: { flex: 1 } }), adBtns(['Finish', ok, 1], ['Cancel', () => done(null)])));
+    setTimeout(() => f.first.focus(), 40);
+  } });
+}
+function adNewGroup(ou, parent) {
+  dialogWin({ title: 'New Object - Group', parent, w: 440, h: 330, build(win, done) {
+    const n = h('input'), r = (nm, v, on) => h('label', { class: 'ck' }, h('input', { type: 'radio', name: nm + win.id, value: v, checked: !!on }), v), get = nm => ($$('input[type=radio]', win.body).find(x => x.name === nm + win.id && x.checked) || {}).value;
+    win.body.appendChild(h('div', { class: 'dlg' }, h('div', { class: 'small muted' }, `Create in:  ${AD_DOM}/${ou}`), h('div', { class: 'form' }, 'Group name:', n), h('div', { class: 'row', style: { gap: '30px', alignItems: 'flex-start' } }, h('div', { class: 'col' }, h('b', null, 'Group scope'), r('s', 'Domain local'), r('s', 'Global', 1), r('s', 'Universal')), h('div', { class: 'col' }, h('b', null, 'Group type'), r('k', 'Security', 1), r('k', 'Distribution'))), h('div', { style: { flex: 1 } }),
+      adBtns(['OK', () => { try { adNew({ t: 'group', name: n.value, sam: n.value, ou, scope: get('s'), kind: get('k') }); done(true); } catch (e) { errBox(e.message, win, 'Active Directory Domain Services'); } }, 1], ['Cancel', () => done(null)]))); setTimeout(() => n.focus(), 40);
+  } });
+}
+const adPick = (title, parent, items, ic) => dialogWin({ title, parent, w: 380, h: 400, build(win, done) { let sel = null; const list = h('div', { class: 'acl', style: { maxHeight: '270px', minHeight: '270px' } }); for (const [label, v] of items) { const r = h('div', { class: 'ae', onclick: () => { sel = v; $$('.ae', list).forEach(x => x.classList.toggle('sel', x === r)); }, ondblclick: () => done(v) }, icon(ic), label); list.appendChild(r); } win.body.appendChild(h('div', { class: 'dlg' }, list, adBtns(['OK', () => done(sel), 1], ['Cancel', () => done(null)]))); } });
+const adPickGroup = parent => adPick('Select Groups', parent, AD().objs.filter(o => o.t === 'group').sort((a, b) => a.name.localeCompare(b.name)).map(g => [g.name, g]), 'group');
+const adPickOu = parent => adPick('Move', parent, [...AD().ous.map(o => o.p), 'Computers', 'Users'].map(p => [`${AD_DOM}/${p}`, p]), 'ou');
+function adResetPw(o, parent) {
+  dialogWin({ title: 'Reset Password', parent, w: 430, h: 270, build(win, done) {
+    const a = h('input', { type: 'password' }), b = h('input', { type: 'password' }), must = h('input', { type: 'checkbox', checked: true }), un = h('input', { type: 'checkbox' });
+    const ok = () => { if (a.value !== b.value) return errBox('The passwords you typed do not match.', win, 'Active Directory Domain Services'); if (!adPwOk(a.value)) return errBox(AD_PW_ERR, win, 'Active Directory Domain Services'); o.pwSet = Date.now(); o.must = must.checked; if (un.checked) { o.locked = false; o.bad = 0; } adSave(); done(true); infoBox(`The password for ${o.name} has been changed.`, parent, 'Active Directory Domain Services'); };
+    win.body.appendChild(h('div', { class: 'dlg' }, h('div', { class: 'form' }, 'New password:', a, 'Confirm password:', b), h('label', { class: 'ck' }, must, 'User must change password at next logon'), h('div', null, `Account Lockout Status on this Domain Controller: ${o.locked ? 'Locked out' : 'Unlocked'}`), h('label', { class: 'ck' }, un, "Unlock the user's account"), h('div', { style: { flex: 1 } }), adBtns(['OK', ok, 1], ['Cancel', () => done(null)]))); setTimeout(() => a.focus(), 40);
+  } });
+}
+function adProps(o, parent) {
+  dialogWin({ title: o.name + ' Properties', parent, w: 450, h: 500, build(win, done) {
+    const I = v => h('input', { value: v || '', style: { width: '100%' } }), ck = on => h('input', { type: 'checkbox', checked: !!on }), desc = I(o.desc), head = () => h('div', { class: 'phead' }, icon(adIcon(o)), h('b', null, o.name)), ro = v => h('input', { value: v || '', disabled: true, style: { width: '100%' } });
+    const f = { title: I(o.title), dept: I(o.dept), mail: I(o.mail) }, k = { un: ck(false), must: ck(o.must), never: ck(o.never), dis: ck(o.en === false) };
+    const listPage = (label, get, add, rem) => pg => { let sel = null; const box = h('div', { class: 'acl', style: { maxHeight: '230px', minHeight: '230px' } }), draw = () => { clear(box); for (const m of get()) box.appendChild(h('div', { class: 'ae' + (sel === m ? ' sel' : ''), onclick: () => { sel = m; draw(); } }, icon(adIcon(m)), m.name, h('span', { class: 'small muted', style: { marginLeft: 'auto' } }, `${AD_DOM}/${m.ou}`))); }; draw(); pg.append(h('div', null, label), box, h('div', { class: 'btns', style: { justifyContent: 'flex-start', marginTop: '8px' } }, h('button', { class: 'btn', onclick: async () => { await add(); draw(); } }, 'Add...'), h('button', { class: 'btn', onclick: () => { if (sel) rem(sel); sel = null; draw(); } }, 'Remove'))); };
+    const memberOf = { label: 'Member Of', render: listPage('Member of:', () => adGroupsOf(o), async () => { const g = await adPickGroup(win); if (g && !g.members.includes(o.sam)) { g.members.push(o.sam); adSave(); } }, g => { g.members = g.members.filter(m => m !== o.sam); adSave(); }) };
+    const objPage = { label: 'Object', render: pg => pg.append(h('div', { class: 'form' }, 'Canonical name:', ro(`${AD_DOM}/${o.ou}/${o.name}`), 'Distinguished name:', ro(adDn(o)), 'SID:', ro(adSid(o)), 'Created:', ro(adStamp(o.created)))) };
+    const pages = o.t === 'user' ? [
+      { label: 'General', render: pg => pg.append(head(), h('div', { class: 'form' }, 'Display name:', ro(o.name), 'Description:', desc, 'E-mail:', f.mail, 'Job title:', f.title, 'Department:', f.dept)) },
+      { label: 'Account', render: pg => pg.append(h('div', { class: 'form' }, 'User logon name:', ro(`${o.sam}@${AD_DOM}`), 'Logon name (pre-Windows 2000):', ro(`${AD_NB}\\${o.sam}`)), h('label', { class: 'ck', style: { margin: '10px 0' } }, k.un, 'Unlock account.' + (o.locked ? ' This account is currently locked out on this Active Directory Domain Controller.' : '')), h('div', null, 'Account options:'), h('div', { class: 'col' }, h('label', { class: 'ck' }, k.must, 'User must change password at next logon'), h('label', { class: 'ck' }, k.never, 'Password never expires'), h('label', { class: 'ck' }, k.dis, 'Account is disabled')), h('p', { class: 'small muted' }, `Password last set: ${adStamp(o.pwSet)}`), h('p', { class: 'small muted' }, `Last logon: ${adStamp(o.last)}`)) }, memberOf, objPage]
+      : o.t === 'group' ? [{ label: 'General', render: pg => pg.append(head(), h('div', { class: 'form' }, 'Group name:', ro(o.sam), 'Description:', desc, 'Group scope:', ro(o.scope), 'Group type:', ro(o.kind))) },
+        { label: 'Members', render: listPage('Members:', () => adMembers(o), async () => { const n = await promptBox({ title: 'Select Users, Contacts, Computers, or Groups', label: 'Enter the object names to select (example: Anna Miller):', parent: win }); if (!n) return; const m = adFind(n.trim()); if (!m) return errBox(`An object named "${n}" cannot be found. Check the selected object types and location for accuracy and ensure that you typed the object name correctly.`, win, 'Name Not Found'); if (!o.members.includes(m.sam)) { o.members.push(m.sam); adSave(); } }, m => { o.members = o.members.filter(x => x !== m.sam); adSave(); }) }, memberOf, objPage]
+        : [{ label: 'General', render: pg => pg.append(head(), h('div', { class: 'form' }, 'Computer name:', ro(o.name), 'DNS name:', ro(`${o.name}.${AD_DOM}`), 'DC type:', ro(o.ou === 'Domain Controllers' ? 'Global Catalog' : 'Workstation or server'), 'Description:', desc)) }, { label: 'Operating System', render: pg => pg.append(h('div', { class: 'form' }, 'Name:', ro(o.os), 'Version:', ro(o.osv))) }, memberOf, objPage];
+    const t = tabs(pages), apply = () => { o.desc = desc.value; if (o.t === 'user') { Object.assign(o, { title: f.title.value, dept: f.dept.value, mail: f.mail.value, must: k.must.checked, never: k.never.checked, en: !k.dis.checked }); if (k.un.checked) { o.locked = false; o.bad = 0; } } adSave(); };
+    win.body.appendChild(h('div', { class: 'props' }, t.el, h('div', { class: 'dlgfoot' }, h('button', { class: 'btn primary', onclick: () => { apply(); done(true); } }, 'OK'), h('button', { class: 'btn', onclick: () => done(null) }, 'Cancel'), h('button', { class: 'btn', onclick: apply }, 'Apply'))));
+  } });
+}
+
+// ===== Group Policy Management =====
+const gpoLinkName = to => to ? to.split('/').pop() : AD_DOM;
+const gpoOrder = p => { const chain = p === '' ? [''] : ['', ...p.split('/').map((_, i, a) => a.slice(0, i + 1).join('/'))]; return chain.reverse().flatMap(q => AD().gpos.flatMap(g => g.links.filter(l => l.to === q && l.on).map(l => ({ g, l })))).sort((a, b) => b.l.enf - a.l.enf); };
+function openGpmc(c) {
+  const win = openWin({ title: 'Group Policy Management', icon: 'gpedit', app: 'gpmc', proc: c.pid, w: 1000, h: 600 });
+  const st = { node: 'l:Company/Finance:GPO Finance: USB', tab: 0 }; const G = () => AD().gpos, byName = n => G().find(g => g.name === n);
+  const F = mmcFrame(win, { noActions: true, refresh: () => show(st.node), help: `Group Policy Management shows where each Group Policy Object (GPO) is linked and what it does.\n\nWindows Lab simulates the domain ${AD_DOM}. These GPOs do not change this PC, because WINLAB-PC is not a member of the domain. Policies for this PC: gpedit.msc.`, actionMenu: () => menuOf(st.node) });
+  const linked = p => G().flatMap(g => g.links.filter(l => l.to === p).map(l => ({ key: `l:${p}:${g.name}`, label: g.name, icon: 'gpolink', leaf: true })));
+  const ouKids = p => [...linked(p), ...(p === '' ? ['Domain Controllers'] : []).map(k => ({ key: 'o:' + k, label: k, icon: 'ou', kids: () => linked(k) })), ...AD().ous.filter(o => o.p.split('/').slice(0, -1).join('/') === p).map(o => ({ key: 'o:' + o.p, label: o.p.split('/').pop(), icon: 'ou', kids: () => ouKids(o.p) }))];
+  const roots = () => [{ key: 'r', label: 'Group Policy Management', icon: 'gpedit', kids: [{ key: 'f', label: `Forest: ${AD_DOM}`, icon: 'domain', kids: [{ key: 'd', label: 'Domains', icon: 'folder', kids: [{ key: 'o:', label: AD_DOM, icon: 'domain', kids: () => [...ouKids(''), { key: 'gpos', label: 'Group Policy Objects', icon: 'folder', kids: () => G().slice().sort((a, b) => a.name.localeCompare(b.name)).map(g => ({ key: 'g:' + g.name, label: g.name, icon: 'gpo', leaf: true })) }, { key: 'wmi', label: 'WMI Filters', icon: 'folder', leaf: true }, { key: 'starter', label: 'Starter GPOs', icon: 'folder', leaf: true }] }] },
+    { key: 'sites', label: 'Sites', icon: 'folder', leaf: true }, { key: 'model', label: 'Group Policy Modeling', icon: 'gpedit', leaf: true }, { key: 'res', label: 'Group Policy Results', icon: 'gpedit', leaf: true }] }] }];
+  const tv = treeView({ roots, open: ['r', 'f', 'd', 'o:', 'o:Company', 'o:Company/Finance', 'o:Company/Sales'], sel: st.node, onSelect: n => { st.tab = 0; show(n.key); }, onContext: (n, e) => { const m = menuOf(n.key); if (m.length) contextMenu(e.clientX, e.clientY, m); } });
+  F.tree.appendChild(tv.el); F.tree.style.width = '300px';
+  const split = k => k.startsWith('l:') ? (m => ({ p: m[1], g: byName(m[2]) }))(k.match(/^l:([^:]*):(.*)$/)) : k.startsWith('g:') ? { g: byName(k.slice(2)) } : {};
+  const touch = g => { g.mod = Date.now(); g.ver++; adSave(); };
+  function menuOf(k) {
+    const { g, p } = split(k); if (g) { const l = p !== undefined && g.links.find(x => x.to === p); return [{ label: 'Edit...', bold: true, action: () => gpoEditor(g, win) }, ...(l ? [{ label: (l.enf ? '✓ ' : '') + 'Enforced', action: () => { l.enf = !l.enf; adSave(); } }, { label: (l.on ? '✓ ' : '') + 'Link Enabled', action: () => { l.on = !l.on; adSave(); } }] : []), { sep: 1 }, { label: l ? 'Delete link' : 'Delete', icon: 'del', action: async () => { if (l) { if (await confirmBox('Do you want to delete this link?\nThis will not delete the GPO itself.', win, 'Group Policy Management')) { g.links = g.links.filter(x => x !== l); st.node = 'o:' + p; adSave(); } } else { if (/^Default Domain/.test(g.name)) return errBox('Access is denied.', win, 'Group Policy Management'); if (await confirmBox('Do you want to delete this GPO and all links to it in this domain?', win, 'Group Policy Management')) { ST.ad.gpos = G().filter(x => x !== g); st.node = 'gpos'; adSave(); } } } }]; }
+    const make = async to => { const n = await promptBox({ title: 'New GPO', label: 'Name:', value: 'New Group Policy Object', parent: win }); if (!n) return; if (byName(n)) return errBox('A GPO with this name already exists.', win, 'Group Policy Management'); G().push({ name: n, id: guid().toUpperCase().replace(/[{}]/g, ''), links: to == null ? [] : [{ to, enf: false, on: true }], flt: ['Authenticated Users'], set: {}, created: Date.now(), mod: Date.now(), ver: 0 }); adSave(); };
+    if (k.startsWith('o:')) { const to = k.slice(2); return [{ label: 'Create a GPO in this domain, and Link it here...', icon: 'gpo', action: () => make(to) }, { label: 'Link an Existing GPO...', action: async () => { const x = await adPick('Select GPO', win, G().map(y => [y.name, y]), 'gpo'); if (x && !x.links.some(l => l.to === to)) { x.links.push({ to, enf: false, on: true }); adSave(); } } }, { sep: 1 }, { label: 'Refresh', icon: 'refresh', action: () => show(k) }]; }
+    return k === 'gpos' ? [{ label: 'New...', icon: 'gpo', action: () => make(null) }] : [];
+  }
+  const table = (cols, rows, w) => h('table', { class: 'gpm-t' }, h('thead', null, h('tr', null, cols.map((x, i) => h('th', { style: w ? { width: w[i] } : {} }, x)))), h('tbody', null, rows.length ? rows.map(r => h('tr', null, r.map((x, i) => h('td', null, x)))) : h('tr', null, h('td', { colspan: cols.length, class: 'muted' }, '<none>'))));
+  const sec = (t, ...x) => h('div', { class: 'gpm-s' }, h('div', { class: 'gpm-h' }, t), ...x);
+  function show(k) {
+    st.node = k; clear(F.center); const { g } = split(k);
+    if (g) {
+      F.center.append(h('div', { class: 'gpm-title' }, icon('gpo'), g.name), tabs([
+        { label: 'Scope', render: pg => pg.append(sec('Links', h('p', { class: 'small' }, `The following sites, domains, and OUs are linked to this GPO:`), table(['Location', 'Enforced', 'Link Enabled', 'Path'], g.links.map(l => [h('span', { class: 'row' }, icon(l.to ? 'ou' : 'domain'), gpoLinkName(l.to)), l.enf ? 'Yes' : 'No', l.on ? 'Yes' : 'No', AD_DOM + (l.to ? '/' + l.to : '')]), ['28%', '14%', '16%', '42%'])),
+          sec('Security Filtering', h('p', { class: 'small' }, 'The settings in this GPO can only apply to the following groups, users, and computers:'), table(['Name'], g.flt.map(x => [h('span', { class: 'row' }, icon('group'), x === 'Authenticated Users' ? x : `${x} (${AD_NB}\\${x})`)])), h('div', { class: 'btns', style: { justifyContent: 'flex-start', marginTop: '8px' } }, h('button', { class: 'btn', onclick: async () => { const x = await adPickGroup(win); if (x && !g.flt.includes(x.name)) { g.flt.push(x.name); adSave(); } } }, 'Add...'), h('button', { class: 'btn', onclick: () => { g.flt.pop(); adSave(); } }, 'Remove'))),
+          sec('WMI Filtering', h('p', { class: 'small' }, 'This GPO is linked to the following WMI filter:'), h('div', { class: 'gpm-box' }, '<none>'))) },
+        { label: 'Details', render: pg => pg.append(h('div', { class: 'form', style: { maxWidth: '560px' } }, ...[['Domain:', AD_DOM], ['Owner:', `Domain Admins (${AD_NB}\\Domain Admins)`], ['Created:', fmtDT(g.created)], ['Modified:', fmtDT(g.mod)], ['User version:', `${g.ver} (AD), ${g.ver} (SYSVOL)`], ['Computer version:', `${g.ver} (AD), ${g.ver} (SYSVOL)`], ['Unique ID:', `{${g.id}}`], ['GPO Status:', 'Enabled']].flatMap(([a, b]) => [a, h('span', null, b)]))) },
+        { label: 'Settings', render: pg => { const s = Object.entries(g.set).filter(x => x[1] !== 'nc').map(([i, v]) => [AD_SETTINGS[i], v]), part = (t, x) => { const l = s.filter(y => y[0][0] === x); pg.append(sec(t, ...(x === 'c' && g.pw ? [h('p', { class: 'gpm-p' }, 'Policies/Windows Settings/Security Settings/Account Policies/Password Policy'), table(['Policy', 'Setting'], AD_PW, ['60%', '40%']), h('p', { class: 'gpm-p' }, 'Account Policies/Account Lockout Policy'), table(['Policy', 'Setting'], AD_LOCK, ['60%', '40%'])] : []), ...(l.length ? l.flatMap(([d, v]) => [h('p', { class: 'gpm-p' }, d[1]), table(['Policy', 'Setting'], [[d[2], v === 'en' ? 'Enabled' : 'Disabled']], ['60%', '40%'])]) : x === 'c' && g.pw ? [] : [h('p', { class: 'small muted' }, 'No settings defined.')]))); }; part('Computer Configuration (Enabled)', 'c'); part('User Configuration (Enabled)', 'u'); } },
+        { label: 'Delegation', render: pg => pg.append(h('p', { class: 'small' }, 'These groups and users have the specified permission for this GPO:'), table(['Name', 'Allowed Permissions', 'Inherited'], [...g.flt.map(x => [x, 'Read (from Security Filtering)', 'No']), ['Domain Admins', 'Edit settings, delete, modify security', 'No'], ['Enterprise Admins', 'Edit settings, delete, modify security', 'No'], ['ENTERPRISE DOMAIN CONTROLLERS', 'Read', 'No'], ['SYSTEM', 'Edit settings, delete, modify security', 'No']])) },
+      ], { start: st.tab, pageCls: 'gpm', onChange: i => { st.tab = i; } }).el); return;
+    }
+    if (k.startsWith('o:')) {
+      const p = k.slice(2), ln = G().flatMap(x => x.links.filter(l => l.to === p).map(l => ({ g: x, l })));
+      F.center.append(h('div', { class: 'gpm-title' }, icon(p ? 'ou' : 'domain'), gpoLinkName(p)), tabs([
+        { label: 'Linked Group Policy Objects', render: pg => pg.append(table(['Link Order', 'GPO', 'Enforced', 'Link Enabled', 'GPO Status', 'Modified'], ln.map((x, i) => [String(i + 1), x.g.name, x.l.enf ? 'Yes' : 'No', x.l.on ? 'Yes' : 'No', 'Enabled', fmtDT(x.g.mod)]))) },
+        { label: 'Group Policy Inheritance', render: pg => pg.append(h('p', { class: 'small' }, 'This list does not include any GPOs linked to sites. The GPO with precedence 1 wins a conflict.'), table(['Precedence', 'GPO', 'Location', 'GPO Status'], gpoOrder(p).map((x, i) => [String(i + 1) + (x.l.enf ? ' (Enforced)' : ''), x.g.name, gpoLinkName(x.l.to), 'Enabled']))) },
+      ], { start: Math.min(st.tab, 1), pageCls: 'gpm', onChange: i => { st.tab = i; } }).el); return;
+    }
+    if (k === 'gpos') { const lv = listView({ keyOf: x => x.name, columns: [{ key: 'name', label: 'Name', w: 260 }, { key: 'st', label: 'GPO Status', w: 110, fmt: () => 'Enabled' }, { key: 'mod', label: 'Modified', w: 190, fmt: x => fmtDT(x.mod) }, { key: 'l', label: 'Links', w: 180, fmt: x => x.links.map(l => gpoLinkName(l.to)).join(', ') || '<none>' }], iconOf: () => 'gpo', onOpen: x => tv.select('g:' + x.name), onContext: (x, e) => contextMenu(e.clientX, e.clientY, menuOf('g:' + x.name)) }); lv.setRows(G().slice()); F.center.append(h('div', { class: 'gpm-title' }, icon('folder'), 'Group Policy Objects'), lv.el); return; }
+    const n = tv.find(k); F.center.appendChild(h('div', { class: 'intro' }, h('h3', null, n ? n.label : ''), h('p', null, { wmi: 'WMI filters decide by a query (for example the Windows version) if a GPO applies. This domain has none.', starter: 'Starter GPOs are templates for new GPOs. This domain has none.', sites: 'GPOs can also be linked to sites.', model: 'Group Policy Modeling simulates which policies a user on a computer would get. Not part of the lab.', res: 'Group Policy Results shows the policies that were really applied. On a domain PC: gpresult /r' }[k] || 'Select an item on the left.')));
+  }
+  win.on('ad', () => { tv.draw(); show(st.node); }); show(st.node); return win;
+}
+function gpoEditor(g, parent) {
+  const win = openWin({ title: `Group Policy Management Editor - ${g.name} [${AD_DC}]`, icon: 'gpedit', app: 'gpme', parent, w: 860, h: 460 });
+  const F = mmcFrame(win, { noActions: true, help: 'Group Policy Management Editor: choose a setting and set it to Enabled or Disabled. Clients read a changed GPO after 90 to 120 minutes, or at once with gpupdate /force.' }); let node = 'c';
+  const tv = treeView({ roots: [{ key: 'r', label: `${g.name} [${AD_DC}] Policy`, icon: 'gpo', kids: [{ key: 'c', label: 'Computer Configuration', icon: 'pc', leaf: true }, { key: 'u', label: 'User Configuration', icon: 'userico', leaf: true }] }], open: ['r'], sel: 'c', onSelect: n => { node = n.key; show(); } }); F.tree.appendChild(tv.el);
+  function show() { clear(F.center); const lv = listView({ keyOf: x => String(x.i), columns: [{ key: 'n', label: 'Setting', w: 330 }, { key: 'st', label: 'State', w: 110, fmt: x => gpStateText(g.set[x.i] || 'nc') }, { key: 'p', label: 'Path', w: 420 }], iconOf: () => 'policy', onOpen: x => gpDialog({ name: x.n, help: x.hp, get: () => g.set[x.i] || 'nc', set: v => { g.set[x.i] = v; g.mod = Date.now(); g.ver++; adSave(); } }, win, show) }); lv.setRows(AD_SETTINGS.map((d, i) => ({ i, sc: d[0], p: d[1], n: d[2], hp: d[3] })).filter(x => node === 'r' || x.sc === node)); F.center.appendChild(lv.el); }
+  show(); return win;
+}
+
+// ===== ActiveDirectory module for PowerShell =====
+const adNotFound = (n, w) => psFail(`Cannot find an object with identity: '${n}' under: '${AD_DN}'.`, `ObjectNotFound: (${n}:${w}) [], ADIdentityNotFoundException`, 'ActiveDirectoryCmdlet:Microsoft.ActiveDirectory.Management.ADIdentityNotFoundException');
+const adObjPs = o => { const b = { DistinguishedName: adDn(o) }; if (o.t !== 'group') b.Enabled = o.en; if (o.t === 'user') Object.assign(b, { GivenName: o.name.split(' ')[0], Name: o.name, ObjectClass: 'user', SamAccountName: o.sam, SID: adSid(o), Surname: o.name.split(' ')[1] || '', UserPrincipalName: `${o.sam}@${AD_DOM}` }); else if (o.t === 'group') Object.assign(b, { GroupCategory: o.kind, GroupScope: o.scope.replace(/ /g, '').replace('Builtinlocal', 'DomainLocal'), Name: o.name, ObjectClass: 'group', SamAccountName: o.sam, SID: adSid(o) }); else Object.assign(b, { DNSHostName: `${o.name}.${AD_DOM}`, Name: o.name, ObjectClass: 'computer', SamAccountName: o.sam, SID: adSid(o) });
+  const cols = Object.keys(b), r = PSO({ user: 'ADUser', group: 'ADGroup', computer: 'ADComputer' }[o.t], b, null, cols), more = { Description: o.desc, EmailAddress: o.mail, Title: o.title, Department: o.dept, LastLogonDate: o.last ? fmtDT(o.last) : '', PasswordLastSet: o.pwSet ? fmtDT(o.pwSet) : '', PasswordNeverExpires: !!o.never, LockedOut: !!o.locked, BadLogonCount: o.bad || 0, OperatingSystem: o.os, whenCreated: fmtDT(o.created), MemberOf: adGroupsOf(o).map(adDn), ServicePrincipalNames: o.spn ? [o.spn] : [] };
+  for (const [k, v] of Object.entries(more)) if (v !== undefined) Object.defineProperty(r, k, { value: v, enumerable: true }); return r; };
+const adGet = (t, w) => (T, a, input) => {
+  const flt = a.get('filter'), id = a.get('identity') || (flt ? undefined : a.pos[0]), props = a.get('properties'); let l = AD().objs.filter(o => o.t === t);
+  if (id === undefined && flt === undefined) throw psFail('Supply values for the following parameters: Filter\n(for example: -Filter * or -Identity a.miller)', 'InvalidArgument', 'MissingArgument');
+  if (id !== undefined) { const n = psStr(psVal(id, T)), o = adFind(n) || (t === 'computer' && adFind(n + '$')); if (!o || o.t !== t) throw adNotFound(n, w); l = [o]; } else { const q = String(psVal(flt, T) ?? '*').replace(/^\{|\}$/g, '').trim(); if (q !== '*') { const f = psCond(q.replace(/(^|-and\s+|-or\s+)(\w+)\s+-/gi, '$1$_.$2 -'), T); l = l.filter(o => f(adObjPs(o))); } }
+  const extra = props ? psList(props, T).map(String) : []; return l.map(o => { const r = adObjPs(o), base = r.__list; if (!extra.length) return r; const all = Object.keys(r), show = extra.includes('*') ? all : [...base, ...all.filter(k => extra.some(e => lc(e) === lc(k)))]; return PSO(r.__t, Object.fromEntries(all.map(k => [k, r[k]])), null, show); });
+};
+const adArg = (T, a, input) => { const v = a.get('identity') || a.pos[0]; if (v !== undefined) { const o = adFind(psStr(psVal(v, T))); if (!o) throw adNotFound(psStr(psVal(v, T)), 'ADObject'); return [o]; } return (input || []).map(x => adFind(getp(x, 'SamAccountName') || '')).filter(Boolean); };
+const adElev = fn => (T, a, input, io, stage) => { const r = fn(T, a, input, io, stage); adSave(); return r; };
+Object.assign(PSC, {
+  'get-aduser': adGet('user', 'ADUser'), 'get-adgroup': adGet('group', 'ADGroup'), 'get-adcomputer': adGet('computer', 'ADComputer'),
+  'get-adgroupmember': (T, a) => { const g = adArg(T, a)[0]; if (!g || g.t !== 'group') throw adNotFound(a.pos[0], 'ADGroup'); return adMembers(g).map(o => PSO('ADPrincipal', { distinguishedName: adDn(o), name: o.name, objectClass: o.t, SamAccountName: o.sam, SID: adSid(o) }, null, ['distinguishedName', 'name', 'objectClass', 'SamAccountName', 'SID'])); },
+  'get-adprincipalgroupmembership': (T, a) => adArg(T, a).flatMap(adGroupsOf).map(adObjPs),
+  'get-addomain': () => [PSO('ADDomain', { DNSRoot: AD_DOM, NetBIOSName: AD_NB, DomainSID: AD_SID, DistinguishedName: AD_DN, DomainMode: 'Windows2025Domain', Forest: AD_DOM, PDCEmulator: AD_DC, RIDMaster: AD_DC, InfrastructureMaster: AD_DC, ComputersContainer: 'CN=Computers,' + AD_DN, UsersContainer: 'CN=Users,' + AD_DN }, null, ['ComputersContainer', 'DistinguishedName', 'DNSRoot', 'DomainMode', 'DomainSID', 'Forest', 'InfrastructureMaster', 'NetBIOSName', 'PDCEmulator', 'RIDMaster', 'UsersContainer'])],
+  'get-adorganizationalunit': () => ['Domain Controllers', ...AD().ous.map(o => o.p)].map(p => PSO('ADOrganizationalUnit', { DistinguishedName: adOuDn(p), LinkedGroupPolicyObjects: AD().gpos.filter(g => g.links.some(l => l.to === p)).map(g => g.name), Name: p.split('/').pop(), ObjectClass: 'organizationalUnit' }, null, ['DistinguishedName', 'LinkedGroupPolicyObjects', 'Name', 'ObjectClass'])),
+  'search-adaccount': (T, a) => { const n = lc(Object.keys(a.named).join(' ')); return AD().objs.filter(o => o.t !== 'group' && (n.includes('lockedout') ? o.locked : n.includes('accountdisabled') ? !o.en : n.includes('passwordneverexpires') ? o.never : n.includes('accountinactive') ? o.last && Date.now() - o.last > 30 * 864e5 : false)).map(adObjPs); },
+  'get-addefaultdomainpasswordpolicy': () => [PSO('ADDefaultDomainPasswordPolicy', { ComplexityEnabled: true, DistinguishedName: AD_DN, LockoutDuration: '00:15:00', LockoutObservationWindow: '00:15:00', LockoutThreshold: 5, MaxPasswordAge: '90.00:00:00', MinPasswordAge: '1.00:00:00', MinPasswordLength: 12, PasswordHistoryCount: 24, ReversibleEncryptionEnabled: false }, null, ['ComplexityEnabled', 'DistinguishedName', 'LockoutDuration', 'LockoutObservationWindow', 'LockoutThreshold', 'MaxPasswordAge', 'MinPasswordAge', 'MinPasswordLength', 'PasswordHistoryCount', 'ReversibleEncryptionEnabled'])],
+  'get-gpo': (T, a) => { const n = a.get('name') || (a.pos[0] && a.pos[0]); const l = AD().gpos.filter(g => !n || lc(g.name) === lc(psStr(psVal(n, T)))); if (!l.length) throw psFail(`The command cannot be completed because a GPO with display name '${psStr(psVal(n, T))}' was not found in the ${AD_DOM} domain.`, 'ObjectNotFound', 'GpoWithNameNotFound'); return l.map(g => PSO('Gpo', { DisplayName: g.name, DomainName: AD_DOM, Owner: `${AD_NB}\\Domain Admins`, Id: lc(g.id), GpoStatus: 'AllSettingsEnabled', Description: '', CreationTime: fmtDT(g.created), ModificationTime: fmtDT(g.mod) }, null, ['DisplayName', 'DomainName', 'Owner', 'Id', 'GpoStatus', 'Description', 'CreationTime', 'ModificationTime'])); },
+  'unlock-adaccount': adElev((T, a, i) => { for (const o of adArg(T, a, i)) { o.locked = false; o.bad = 0; } }), 'disable-adaccount': adElev((T, a, i) => { for (const o of adArg(T, a, i)) o.en = false; }), 'enable-adaccount': adElev((T, a, i) => { for (const o of adArg(T, a, i)) o.en = true; }),
+  'add-adgroupmember': adElev((T, a) => { const g = adArg(T, a)[0]; for (const m of psList(a.get('members', 'member') || a.pos[1], T)) { const o = adFind(String(m)); if (!o) throw adNotFound(m, 'ADPrincipal'); if (!g.members.includes(o.sam)) g.members.push(o.sam); } }),
+  'remove-adgroupmember': adElev((T, a) => { const g = adArg(T, a)[0]; for (const m of psList(a.get('members', 'member') || a.pos[1], T)) { const o = adFind(String(m)); if (o) g.members = g.members.filter(x => x !== o.sam); } }),
+  'new-aduser': adElev((T, a) => { const n = psStr(psVal(a.get('name') || a.pos[0], T)), path = a.get('path') ? psStr(psVal(a.get('path'), T)) : '', ou = path ? [...AD().ous.map(o => o.p), 'Users'].find(p => lc(adOuDn(p)) === lc(path)) : 'Users'; if (!ou) throw psFail('Directory object not found', 'ObjectNotFound', 'ActiveDirectoryServer:8333'); try { adNew({ t: 'user', name: n, sam: psStr(psVal(a.get('samaccountname') || n.replace(/\s/g, ''), T)), ou, dept: ou.split('/').pop(), mail: '', en: String(a.get('enabled')) === '$true' }); } catch (e) { throw psFail('The specified account already exists', 'ResourceExists', 'ActiveDirectoryServer:1316'); } }),
+  'remove-aduser': adElev((T, a, i) => { for (const o of adArg(T, a, i)) adDelete(o); }),
+});
+for (const [id, name, msc, ic, kw, open] of [['dsa', 'Active Directory Users and Computers', 'dsa.msc', 'domain', ['aduc', 'active directory', 'domain', 'ou'], openAduc], ['gpmc', 'Group Policy Management', 'gpmc.msc', 'gpedit', ['gpo', 'group policy management', 'domain policy'], openGpmc]]) {
+  APPS[id] = snap(id, name, msc, ic, { kw: [id, msc, ...kw], open: c => open(c) }); MSC_APP[msc] = id;
+}
+
 // ===== src/js/99-main.js
 // ---------- start the machine ----------
 function startLab() {
@@ -29312,6 +29779,7 @@ function migrateState() {
   if (!s32) return;
   if (!s32.c['diskpart.exe']) s32.c['diskpart.exe'] = X('diskpart.exe', 223232, 'DiskPart');
   for (const [n, s, d] of CMD_EXES) if (!s32.c[lc(n)]) s32.c[lc(n)] = X(n, s, d);
+  for (const [n, s, d] of [['dsa.msc', 144998, 'Active Directory Users and Computers'], ['gpmc.msc', 146389, 'Group Policy Management']]) if (!s32.c[n]) s32.c[n] = X(n, s, d);
   migrateMotw(ST.fs);   // downloads get a real Zone.Identifier stream
   seedPrefetch();       // C:\Windows\Prefetch has the programs run in the first two weeks
   seedPsHistory();      // Master's PowerShell history file

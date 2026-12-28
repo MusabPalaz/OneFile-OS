@@ -187,7 +187,7 @@ function openSettingsWin(c) {
           if (hn) await withRoot(() => { ST.hostname = hn; const hf = getNode('/etc/hostname'); if (hf) hf.text = hn + '\n'; saveState(); }, win, 'Change hostname');
           draw();
         } }, 'Rename'))),
-        h('div', { class: 'scard-row' }, h('div', { class: 'lbl' }, h('b', null, 'OS Name')), OS.version),
+        h('div', { class: 'scard-row' }, h('div', { class: 'lbl' }, h('b', null, 'OS Name')), OS.name),
         h('div', { class: 'scard-row' }, h('div', { class: 'lbl' }, h('b', null, 'Kernel')), OS.kernel + ' (' + OS.arch + ')'),
         h('div', { class: 'scard-row' }, h('div', { class: 'lbl' }, h('b', null, 'Processor')), HW.cpu),
         h('div', { class: 'scard-row' }, h('div', { class: 'lbl' }, h('b', null, 'Memory')), (HW.ramMB / 1024) + '.0 GiB'),

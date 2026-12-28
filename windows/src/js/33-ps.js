@@ -44,16 +44,17 @@ function psTokens(s) {
       if (/\s/.test(ch) && depth <= 0) break;
       j++;
     }
-    out.push(s.slice(i, j)); i = j;
+    const t = s.slice(i, j), p = out[out.length - 1]; i = j;
+    if (p !== undefined && (p.endsWith(',') || t[0] === ',')) out[out.length - 1] = p + t; else out.push(t);   // Name, Id is one argument
   }
   return out;
 }
-const SWITCHES = ['force', 'recurse', 'descending', 'autosize', 'nopassword', 'asplaintext', 'oldest', 'list', 'listlog', 'wrap', 'passthru', 'unique', 'simplematch', 'casesensitive', 'all', 'detailed', 'full', 'examples', 'noprofile', 'informationlevel'];
+const SWITCHES = ['force', 'recurse', 'descending', 'autosize', 'nopassword', 'asplaintext', 'oldest', 'list', 'listlog', 'wrap', 'passthru', 'unique', 'simplematch', 'casesensitive', 'all', 'sum', 'average', 'maximum', 'minimum', 'detailed', 'full', 'examples', 'noprofile', 'informationlevel'];
 function psArgs(tokens) {
   const named = {}, pos = [];
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
-    const m = t.match(/^-([A-Za-z][\w]*)(?::(.*))?$/);
+    const m = typeof t === 'string' && t.match(/^-([A-Za-z][\w]*)(?::(.*))?$/);
     if (m) {
       const k = lc(m[1]);
       if (m[2] !== undefined) named[k] = m[2];
@@ -64,6 +65,7 @@ function psArgs(tokens) {
   return { named, pos, get(...names) { for (const n of names) { if (named[lc(n)] !== undefined) return named[lc(n)]; } for (const n of names) { const k = Object.keys(named).find(x => x.length >= 3 && lc(n).startsWith(x)); if (k) return named[k]; } return undefined; } };
 }
 function psVal(v, T) {
+  if (v instanceof PsLit) return v.v;
   if (v === undefined || v === true) return v;
   v = String(v).trim();
   if (/^\$true$/i.test(v)) return true;
@@ -77,7 +79,7 @@ function psVal(v, T) {
   if (/^0x[0-9a-f]+$/i.test(v)) return parseInt(v, 16);
   return v;
 }
-const psList = (v, T) => v === undefined ? [] : Array.isArray(v) ? v : splitTop(String(v).replace(/^@\((.*)\)$/, '$1'), ',').map(x => psVal(x, T)).filter(x => x !== '');
+const psList = (v, T) => v === undefined ? [] : v instanceof PsLit ? psArr(v.v) : Array.isArray(v) ? v : splitTop(String(v).replace(/^@\((.*)\)$/, '$1'), ',').map(x => psVal(x, T)).filter(x => x !== '');
 function psHash(s, T) {
   const m = String(s).match(/^@\{([\s\S]*)\}$/);
   if (!m) return null;
@@ -137,20 +139,12 @@ async function psLine(T, line, ioOut) {
   T.ps.hist.push(line);
   psScriptBlock(T, line);   // Script Block Logging (4104) / suspicious commands as warnings
   const io = ioOut || makeIo(T, false);
-  let redir = null;
-  const rm = line.match(/^(.*?)\s*(>>|>)\s*("[^"]+"|'[^']+'|[^\s|>]+)\s*$/);
-  if (rm && ((rm[1].match(/["']/g) || []).length % 2 === 0) && !/-(gt|lt|ge|le)\s*$/i.test(rm[1])) { line = rm[1]; redir = { append: rm[2] === '>>', path: rm[3].replace(/["']/g, '') }; }
-  const asg = line.match(/^\$(\w+)\s*=\s*(.+)$/);
-  if (asg) { T.ps.vars[lc(asg[1])] = await psPipeline(T, asg[2], io); return; }
-  const out = await psPipeline(T, line, io);
-  if (out === undefined) return;
-  const text = psFormat(out, T);
-  if (redir) {
-    const p = psResolve(T, redir.path);
-    try { const old = getNode(p); fsWrite(p, (redir.append && old && old.text ? old.text : '') + text.replace(/\n+$/, '') + '\r\n', T.tok()); } catch (e) { psErr(io, 'out-file', e.message, 'OpenError: (:) [Out-File], UnauthorizedAccessException', 'FileOpenFailure'); }
-    return;
-  }
-  if (text) io.print(text.replace(/\n+$/, '') + (out.length && typeof out[0] === 'object' ? '\n' : ''));
+  try {
+    await psRun(T, line, io, out => {
+      const text = psFormat(out, T);
+      if (text) io.print(text.replace(/\n+$/, '') + (out.length && out[0] !== null && typeof out[0] === 'object' ? '\n' : ''));
+    });
+  } catch (e) { if (!e.quiet) psErr(io, line.split(/\s/)[0], e.message || String(e), e.cat, e.fq); }
 }
 async function psPipeline(T, line, io) {
   const stages = splitTop(line, '|').map(s => s.trim()).filter(Boolean);
@@ -162,29 +156,25 @@ async function psPipeline(T, line, io) {
   return data;
 }
 async function psStage(T, stage, input, io, last) {
-  // literals and variables
-  if (/^(["']).*\1$/.test(stage)) return [psVal(stage, T)];
-  if (/^-?\d+(\.\d+)?$/.test(stage)) return [+stage];
-  if (/^\$env:(\w+)$/i.test(stage)) { const v = envGet(envVars(T.user, T.env), stage.slice(5)); return v === undefined ? [] : [v]; }
   if (/^\$psversiontable$/i.test(stage)) return [PSO('Hashtable', { PSVersion: '5.1.26100.2161', PSEdition: 'Desktop', BuildVersion: '10.0.26100.2161', CLRVersion: '4.0.30319.42000', WSManStackVersion: '3.0' }, null, ['PSVersion', 'PSEdition', 'BuildVersion', 'CLRVersion', 'WSManStackVersion'])];
-  if (/^\$(\w+)$/.test(stage)) { const v = T.ps.vars[lc(stage.slice(1))]; return v === undefined ? [] : v; }
-  if (/^\$(\w+)\.(\w+)$/.test(stage)) { const [, n, p] = stage.match(/^\$(\w+)\.(\w+)$/); const v = T.ps.vars[lc(n)] || []; if (lc(p) === 'count') return [v.length]; return v.map(o => getp(o, p)); }
-  // (Get-Something).Property  ->  run the command, then take that property of each result
-  const sub = stage.match(/^\((.+)\)\.(\w+)$/);
-  if (sub) {
-    const v = await psPipeline(T, sub[1], makeIo(T, true));
-    if (v === undefined) return undefined;
-    if (lc(sub[2]) === 'count') return [v.length];
-    return v.filter(o => o && typeof o === 'object').map(o => getp(o, sub[2]));
+  if (psIsExpr(stage)) {
+    try { const v = await psEval(T, psAst(stage), io); return v === null || v === undefined ? [] : Array.isArray(v) ? v : [v]; }
+    catch (e) { if (!e.quiet) psErr(io, stage.length > 60 ? stage.slice(0, 57) + '...' : stage, e.message || String(e), e.cat, e.fq); return undefined; }
   }
+  if (/^&\s*/.test(stage)) stage = stage.replace(/^&\s*/, '').replace(/^(["'])(.+?)\1/, (m, q, x) => /\s/.test(x) ? '"' + x + '"' : x);   // the call operator
   const toks = psTokens(stage);
   let name = lc(toks[0]);
   name = ALIAS[name] || name;
-  const a = psArgs(toks.slice(1));
+  const a = psArgs(await psPreArgs(T, toks.slice(1), io));
   const f = PSC[name];
   if (f) {
     try { const r = await f(T, a, input, io, stage); return r === undefined ? [] : r; }
-    catch (e) { psErr(io, toks[0], e.message || String(e), e.cat, e.fq); return undefined; }
+    catch (e) { if (!e.quiet) psErr(io, toks[0], e.message || String(e), e.cat, e.fq); return undefined; }
+  }
+  // .\script.ps1
+  if (/\.ps1["']?$/i.test(toks[0]) && /[\\/]/.test(toks[0]) && getNode(psResolve(T, toks[0]))) {
+    try { return await psScriptFile(T, psResolve(T, toks[0]), a.pos, io); }
+    catch (e) { if (!e.quiet) psErr(io, toks[0], e.message, e.cat, e.fq); return undefined; }
   }
   // external commands (ipconfig, ping, whoami ...): found as program files like Windows does, then other programs
   const t0 = toks[0].replace(/"/g, '');
@@ -619,9 +609,10 @@ PSC['sort-object'] = (T, a, input) => {
 };
 PSC['measure-object'] = (T, a, input) => {
   const prop = a.get('property') || a.pos[0];
-  const vals = prop ? (input || []).map(r => +getp(r, String(psVal(prop, T)))).filter(v => !isNaN(v)) : [];
+  const calc = ['sum', 'average', 'maximum', 'minimum'].some(k => a.get(k)), nums = !prop && calc;
+  const vals = prop || nums ? (input || []).map(r => +(prop ? getp(r, String(psVal(prop, T))) : r)).filter(v => !isNaN(v)) : [];
   const o = { Count: (input || []).length, Average: '', Sum: '', Maximum: '', Minimum: '', Property: prop ? String(psVal(prop, T)) : '' };
-  if (prop && vals.length) Object.assign(o, { Average: vals.reduce((x, y) => x + y, 0) / vals.length, Sum: vals.reduce((x, y) => x + y, 0), Maximum: Math.max(...vals), Minimum: Math.min(...vals) });
+  if ((prop || nums) && vals.length) Object.assign(o, { Average: vals.reduce((x, y) => x + y, 0) / vals.length, Sum: vals.reduce((x, y) => x + y, 0), Maximum: Math.max(...vals), Minimum: Math.min(...vals) });
   return [PSO('GenericMeasureInfo', o, null, ['Count', 'Average', 'Sum', 'Maximum', 'Minimum', 'Property'])];
 };
 PSC['group-object'] = (T, a, input) => {

@@ -16,7 +16,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
 body { font: 13px/1.4 var(--ui); color: var(--text); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
 input, textarea, select, button { font: inherit; color: inherit; }
 input, textarea, .selectable { user-select: text; -webkit-user-select: text; }
-#screen { position: fixed; inset: 0; overflow: hidden; background: #000; }
+#screen { position: fixed; inset: 0; overflow: hidden; overflow: clip; background: #000; }
 .hidden { display: none !important; }
 svg.ic { width: 16px; height: 16px; flex: none; display: inline-block; vertical-align: middle; }
 

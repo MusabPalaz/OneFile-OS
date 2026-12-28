@@ -259,6 +259,21 @@ const BIN_LIST = [
   ['gnome-terminal', 410000, 'GNOME Terminal'], ['nautilus', 1980000, 'GNOME Files'], ['gnome-text-editor', 720000, 'GNOME Text Editor'],
   ['gnome-system-monitor', 850000, 'GNOME System Monitor'], ['gnome-logs', 310000, 'GNOME Logs Viewer'],
   ['gnome-control-center', 2450000, 'GNOME Settings'], ['gufw', 180000, 'Uncomplicated Firewall GUI'], ['gnome-disks', 620000, 'GNOME Disks'],
+  ['rev', 88864, 'reverse lines characterwise'], ['seq', 106496, 'print a sequence of numbers'], ['xargs', 54032, 'build and execute command lines from standard input'],
+  ['paste', 130816, 'merge lines of files'], ['column', 152528, 'columnate lists'], ['comm', 67616, 'compare two sorted files line by line'],
+  ['cmp', 50608, 'compare two files byte by byte'], ['fold', 44432, 'wrap each input line to fit in specified width'], ['shuf', 32192, 'generate random permutations'],
+  ['fgrep', 132272, 'fixed-string grep'], ['zgrep', 171008, 'search possibly compressed files'], ['zcat', 102848, 'print compressed files'],
+  ['zless', 42416, 'view compressed files'], ['expr', 85168, 'evaluate expressions'], ['bc', 163392, 'an arbitrary precision calculator language'],
+  ['yes', 167680, 'output a string repeatedly until killed'], ['locate', 121424, 'find files by name'], ['watch', 99520, 'execute a program periodically, showing output fullscreen'],
+  ['timeout', 72256, 'run a command with a time limit'], ['nohup', 54832, 'run a command immune to hangups'], ['nice', 95600, 'run a program with modified scheduling priority'],
+  ['pstree', 83200, 'display a tree of processes'], ['pidof', 33712, 'find the process ID of a running program'], ['vmstat', 95216, 'report virtual memory statistics'],
+  ['lsmod', 98224, 'show the status of modules in the Linux kernel'], ['lsb_release', 77696, 'print distribution-specific information'], ['lastlog', 70192, 'report the most recent login of all users'],
+  ['getent', 108224, 'get entries from Name Service Switch libraries'], ['logger', 102912, 'enter messages into the system log'], ['getfacl', 124608, 'get file access control lists'],
+  ['lsattr', 49728, 'list file attributes on a Linux file system'], ['mktemp', 185808, 'create a temporary file or directory'], ['dir', 115440, 'list directory contents'],
+  ['gawk', 128688, 'pattern scanning and processing language'], ['whois', 159632, 'client for the whois directory service'], ['telnet', 92240, 'user interface to the TELNET protocol'],
+  ['tcpdump', 73600, 'dump traffic on a network'], ['ssh-keygen', 91824, 'OpenSSH authentication key utility'], ['openssl', 151136, 'OpenSSL command line program'],
+  ['apt-cache', 100384, 'query the APT cache'], ['whatis', 50416, 'display one-line manual page descriptions'], ['apropos', 170560, 'search the manual page names and descriptions'],
+  ['test', 105696, 'check file types and compare values'], ['true', 28880, 'do nothing, successfully'], ['false', 103520, 'do nothing, unsuccessfully'],
 ];
 
 const SBIN_LIST = [
@@ -274,7 +289,7 @@ const SBIN_LIST = [
   ['ifconfig', 84000, 'configure a network interface'], ['route', 64000, 'show / manipulate the IP routing table'],
   ['arp', 68000, 'manipulate the system ARP cache'], ['netstat', 154000, 'print network connections'], ['service', 6400, 'run a System V init script'],
   ['smbd', 182000, 'Samba SMB/CIFS server'], ['clamd', 298000, 'anti-virus daemon'], ['NetworkManager', 3120000, 'network management daemon'],
-  ['reboot', 92000, 'reboot the machine'], ['poweroff', 92000, 'power-off the machine'], ['shutdown', 92000, 'halt, power-off or reboot the machine'],
+  ['reboot', 92000, 'reboot the machine'], ['poweroff', 92000, 'power-off the machine'], ['shutdown', 92000, 'halt, power-off or reboot the machine'], ['swapon', 47400, 'enable devices and files for paging and swapping'],
 ];
 
 function userHome(name, uid, gid, t) {

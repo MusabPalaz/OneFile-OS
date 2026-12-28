@@ -58,10 +58,11 @@ class AcctError extends Error {}
 function authenticate(name, pw, service = 'gdm-password', rhost = '', t) {
   const u = userByName(name);
   const tty = service === 'sshd' ? 'ssh' : service === 'sudo' ? 'pts/0' : 'tty1';
-  const pid = service === 'sshd' ? procPid('sshd') : randInt(1200, 4900);
+  const cport = randInt(41000, 62000), from = `from ${rhost || '127.0.0.1'} port ${cport}`;   // one connection = one port and one PID
+  const pid = service === 'sshd' ? randInt(2000, 4900) : service === 'sudo' ? undefined : randInt(1200, 4900);   // sudo logs without a PID
   if (!u) {
-    addAuthLog(service === 'sshd' ? 'sshd' : service, service === 'sshd' ? `Invalid user ${name || '(unknown)'} from ${rhost || '127.0.0.1'} port ${randInt(41000, 62000)}` : `pam_unix(${service}:auth): check pass; user unknown`, { pid, prio: 4, t });
-    if (service === 'sshd') addAuthLog('sshd', `Failed password for invalid user ${name || 'unknown'} from ${rhost || '127.0.0.1'} port ${randInt(41000, 62000)} ssh2`, { pid, prio: 4, t });
+    addAuthLog(service === 'sshd' ? 'sshd' : service, service === 'sshd' ? `Invalid user ${name || '(unknown)'} ${from}` : `pam_unix(${service}:auth): check pass; user unknown`, { pid, prio: 4, t });
+    if (service === 'sshd') addAuthLog('sshd', `Failed password for invalid user ${name || 'unknown'} ${from} ssh2`, { pid, prio: 4, t });
     addLoginRecord(false, name || 'unknown', tty, rhost, t);
     return { ok: false, msg: 'Authentication failure' };
   }
@@ -81,9 +82,9 @@ function authenticate(name, pw, service = 'gdm-password', rhost = '', t) {
     if (u.lastBad && Date.now() - u.lastBad > P.unlockTime * 1000) u.bad = 0;
     u.bad = (u.bad || 0) + 1; u.lastBad = Date.now();
     if (service === 'sshd') {
-      addAuthLog('sshd', `Failed password for ${u.name} from ${rhost || '127.0.0.1'} port ${randInt(41000, 62000)} ssh2`, { pid, prio: 4, t });
+      addAuthLog('sshd', `Failed password for ${u.name} ${from} ssh2`, { pid, prio: 4, t });
     } else {
-      addAuthLog(service, `pam_unix(${service}:auth): authentication failure; logname=${u.name} uid=0 euid=0 tty=${tty} ruser= rhost=${rhost} user=${u.name}`, { pid, prio: 4, t });
+      addAuthLog(service, `pam_unix(${service}:auth): authentication failure; ${service === 'sudo' ? `logname=${u.name} uid=${u.uid} euid=0 tty=/dev/${tty} ruser=${u.name} rhost=  user=${u.name}` : `logname=${u.name} uid=0 euid=0 tty=${tty} ruser= rhost=${rhost} user=${u.name}`}`, { pid, prio: 4, t });
     }
     if (P.deny > 0 && u.bad >= P.deny && u.uid !== 0) {
       u.lockUntil = Date.now() + P.unlockTime * 1000;

@@ -193,7 +193,7 @@ function cronTick() {
     if (cronMatchField(j.mi, p.mi) && cronMatchField(j.hr, p.h) && cronMatchField(j.dom, p.d) && cronMatchField(j.mo, p.mo) && cronMatchField(j.dow, dow)) {
       addSyslog('cron.service', 'CRON', `(${j.user}) CMD (${j.cmd})`, { pid: newPid() });
       if (typeof createBashContext === 'function' && typeof runBashLine === 'function') {
-        runBashLine(createBashContext({ user: j.user, print: () => {} }), j.cmd).catch(() => {});
+        runBashLine(createBashContext({ user: j.user, print: () => {} }), j.cmd, { noHist: true }).catch(() => {});
       }
     }
   }

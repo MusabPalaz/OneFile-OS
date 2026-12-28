@@ -53,56 +53,70 @@ function attachTerminalUI(container, opts = {}) {
   term.appendChild(row);
   T.termEl = term;
 
-  T.print = (s, cls) => {
-    const lines = String(s).split('\n');
-    for (const line of lines) term.insertBefore(h('div', { class: 'ln' + (cls ? ' ' + cls : '') }, line), row);
+  // Text goes in line by line. nonl keeps the last line open, so the next text or the prompt continues it.
+  T.print = (s, cls, nonl) => {
+    String(s).split('\n').forEach((line, i, all) => {
+      if (T.openLn && i === 0) ansiInto(T.openLn, line, cls);
+      else { T.openLn = null; const d = h('div', { class: 'ln' }); ansiInto(d, line, cls); term.insertBefore(d, row); if (i === all.length - 1) T.openLn = d; }
+      if (i < all.length - 1 || !nonl) T.openLn = null;
+    });
     while (term.children.length > 3500) term.removeChild(term.firstChild);
     term.scrollTop = term.scrollHeight;
   };
-  T.clear = () => { while (term.firstChild !== row) term.removeChild(term.firstChild); };
-  T.promptText = () => {
-    const u = userByName(T.user);
-    const home = (u && u.home) || '/home/' + T.user;
-    const p = T.cwd === home ? '~' : T.cwd.startsWith(home + '/') ? '~' + T.cwd.slice(home.length) : T.cwd;
-    return `${T.user}@${ST.hostname}:${p}${T.user === 'root' ? '#' : '$'} `;
+  T.cols = () => {
+    const m = h('span', { style: { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre' } }, '0'.repeat(100));
+    term.appendChild(m); const w = m.getBoundingClientRect().width / 100; m.remove();
+    return w ? Math.max(20, Math.floor((term.clientWidth - 24) / w)) : 80;
   };
+  T.clear = () => { while (term.firstChild !== row) term.removeChild(term.firstChild); T.openLn = null; };
+  const shortCwd = () => {
+    const home = T.env.HOME || '/home/' + T.user;
+    return T.cwd === home ? '~' : T.cwd.startsWith(home + '/') ? '~' + T.cwd.slice(home.length) : T.cwd;
+  };
+  const promptEls = () => T.more
+    ? ['> ']
+    : [h('span', { class: T.user === 'root' ? 'pr-root' : 'pu' }, `${T.user}@${ST.hostname}`), ':', h('span', { class: 'pp' }, shortCwd()), T.user === 'root' ? '# ' : '$ '];
+  T.promptText = () => T.more ? '> ' : `${T.user}@${ST.hostname}:${shortCwd()}${T.user === 'root' ? '#' : '$'} `;
+  const echoLine = txt => { term.insertBefore(h('div', { class: 'ln pr' }, pr.dataset.pre || '', promptEls(), txt), row); T.openLn = null; term.scrollTop = term.scrollHeight; };
   function drawPrompt() {
     clear(pr);
-    const u = userByName(T.user);
-    const home = (u && u.home) || '/home/' + T.user;
-    const p = T.cwd === home ? '~' : T.cwd.startsWith(home + '/') ? '~' + T.cwd.slice(home.length) : T.cwd;
-    pr.append(
-      h('span', { class: T.user === 'root' ? 'pr-root' : 'pu' }, `${T.user}@${ST.hostname}`),
-      ':',
-      h('span', { class: 'pp' }, p),
-      T.user === 'root' ? '# ' : '$ ');
+    pr.dataset.pre = '';
+    if (T.openLn) { pr.dataset.pre = T.openLn.textContent; T.openLn.remove(); T.openLn = null; pr.append(pr.dataset.pre); }
+    pr.append(...promptEls());
+    row.style.display = '';
+    term.scrollTop = term.scrollHeight;
+    if (!opts.noFocus) inp.focus();
+    if (opts.onPrompt) opts.onPrompt(T);
+  }
+  // One line from the keyboard for read, cat, passwords. Ctrl+D gives null.
+  const ask = (label, secret) => new Promise(res => {
+    if (T.cancel || T.closed) { res(null); return; }
+    const prevDisp = row.style.display;
+    clear(pr);
+    if (T.openLn) { label = T.openLn.textContent + label; T.openLn.remove(); T.openLn = null; }
+    pr.textContent = label;
+    if (T.typeAhead && T.typeAhead.length > 1) { const v = T.typeAhead.shift(); T.print(label + (secret ? '' : v)); res(v); return; } // answer was pasted too
+    inp.type = secret ? 'password' : 'text';
+    inp.value = T.typeAhead && T.typeAhead.length ? T.typeAhead.shift() : '';
     row.style.display = '';
     term.scrollTop = term.scrollHeight;
     inp.focus();
-    if (opts.onPrompt) opts.onPrompt(T);
-  }
-  T.askPassword = (label) => new Promise(res => {
-    const prevType = inp.type;
-    const prevDisp = row.style.display;
-    clear(pr);
-    pr.textContent = label;
-    inp.type = 'password';
-    inp.value = '';
-    row.style.display = '';
-    inp.focus();
+    T.askSecret = !!secret;
     T.pwResolve = val => {
       T.pwResolve = null;
-      inp.type = prevType;
+      inp.type = 'text';
       inp.value = '';
       row.style.display = prevDisp;
       res(val);
     };
   });
+  T.askPassword = label => ask(label, true);
+  T.askLine = (label, secret) => ask(label, secret);
 
   if (opts.banner) T.print(opts.banner, 'muted');
   T.interrupt = () => {
     if (term.querySelector('.term-ov')) return;
-    if (T.pwResolve) { T.print(pr.textContent + '^C'); T.pwResolve(null); return; }
+    if (T.pwResolve) { T.print(pr.textContent + (T.askSecret ? '' : inp.value) + '^C'); T.cancel = true; T.lastExit = 130; T.pwResolve(null); return; }
     if (T.busy) {
       if (T.cancel) return;
       T.cancel = true;
@@ -111,7 +125,8 @@ function attachTerminalUI(container, opts = {}) {
       for (const w of (T._wakers || []).splice(0)) w();
       return;
     }
-    T.print(T.promptText() + inp.value + '^C');
+    echoLine(inp.value + '^C');
+    T.more = '';
     inp.value = '';
     T.lastExit = 130;
     drawPrompt();
@@ -130,24 +145,42 @@ function attachTerminalUI(container, opts = {}) {
   T._handleCtrlC = onCtrlC;
   T.runLine = async line => {
     if (window.getSelection) try { window.getSelection().removeAllRanges(); } catch (err) {}
-    T.print(T.promptText() + line);
+    echoLine(line);
+    const full = T.more ? T.more + '\n' + line : line;
+    if (bashNeedsMore(full)) { T.more = full; T.hi = T.hist.length; drawPrompt(); return; }
+    T.more = '';
     row.style.display = 'none';
     T.busy = true; T.cancel = false;
     term.focus();
-    try { await runBashLine(T, line); } catch (err) { T.print(String(err.message || err), 'err'); T.lastExit = 1; }
+    try { await runBashLine(T, full); } catch (err) { T.print(String(err.message || err), 'err'); T.lastExit = 1; }
     if (T.cancel) T.lastExit = 130;
     T.busy = false;
     if (!T.closed) drawPrompt();
   };
+  // Several pasted lines run one after the other, like in a real terminal.
+  inp.addEventListener('paste', async e => {
+    const txt = (e.clipboardData || window.clipboardData).getData('text').replace(/\r\n?/g, '\n');
+    if (!txt.includes('\n') || T.pwResolve) return;
+    e.preventDefault();
+    const all = (inp.value.slice(0, inp.selectionStart) + txt + inp.value.slice(inp.selectionEnd)).split('\n');
+    inp.value = '';
+    T.typeAhead = all;
+    while (T.typeAhead.length > 1 && !T.closed) { await T.runLine(T.typeAhead.shift()); if (T.cancel) T.typeAhead = ['']; }
+    inp.value = T.typeAhead[0] || ''; T.typeAhead = null;
+  });
   term.addEventListener('mouseup', () => { if (!hasSel() && !term.querySelector('.term-ov')) (T.busy && !T.pwResolve ? term : inp).focus(); });
   term.addEventListener('keydown', e => { onCtrlC(e); });
 
   inp.addEventListener('keydown', async e => {
     if (onCtrlC(e)) return;
     if (T.pwResolve) {
-      if (e.key === 'Enter') { const v = inp.value; T.print(pr.textContent); T.pwResolve(v); }
+      if (e.key === 'Enter') { const v = inp.value; T.print(pr.textContent + (T.askSecret ? '' : v)); T.pwResolve(v); }
+      else if (e.ctrlKey && lc(e.key) === 'd') { e.preventDefault(); if (inp.value === '') T.pwResolve(null); }
       return;
     }
+    if (e.ctrlKey && lc(e.key) === 'd' && !T.busy && inp.value === '') { e.preventDefault(); T.more = ''; await T.runLine('exit'); return; }
+    if (e.ctrlKey && lc(e.key) === 'u' && !T.busy) { e.preventDefault(); inp.value = inp.value.slice(inp.selectionStart); inp.setSelectionRange(0, 0); return; }
+    if (e.ctrlKey && lc(e.key) === 'r' && !T.busy) { e.preventDefault(); const q = inp.value; for (let i = T.hi - 1; i >= 0; i--) if (T.hist[i].includes(q)) { T.hi = i; inp.value = T.hist[i]; break; } return; }
     if (e.key === 'l' && e.ctrlKey && !T.busy) { e.preventDefault(); T.clear(); return; }
     if (e.key === 'ArrowUp' && !T.busy) { e.preventDefault(); if (T.hist.length) { T.hi = Math.max(0, T.hi - 1); inp.value = T.hist[T.hi] || ''; } return; }
     if (e.key === 'ArrowDown' && !T.busy) { e.preventDefault(); T.hi = Math.min(T.hist.length, T.hi + 1); inp.value = T.hist[T.hi] || ''; return; }
@@ -160,6 +193,22 @@ function attachTerminalUI(container, opts = {}) {
 
   drawPrompt();
   return T;
+}
+
+// Puts text with ANSI color codes (ESC[...m) into an element
+function ansiInto(el, text, cls) {
+  let c = cls || '';
+  for (const part of String(text).split(/(\x1b\[[\d;]*[A-Za-z])/)) {
+    const m = part.match(/^\x1b\[([\d;]*)([A-Za-z])$/);
+    if (!m) { if (part) el.appendChild(c ? h('span', { class: c }, part) : document.createTextNode(part)); continue; }
+    if (m[2] !== 'm') continue;
+    const set = new Set(c.split(' ').filter(x => x.startsWith('sg')));
+    for (const k of (m[1] || '0').split(';').map(Number)) {
+      if (k === 0) set.clear();
+      else { if (k >= 30 && k < 40 || k >= 90) for (const x of [...set]) if (/^sg(3|9)\d/.test(x)) set.delete(x); if (k !== 39 && k !== 49) set.add('sg' + k); }
+    }
+    c = [...set].join(' ') || cls || '';
+  }
 }
 
 function openTerminal(c) {
@@ -190,7 +239,7 @@ function bashTabComplete(T, inp) {
   const v = inp.value, sp = v.lastIndexOf(' ');
   const head = v.slice(0, sp + 1), part = v.slice(sp + 1);
   if (sp < 0 && !part.includes('/')) {
-    const names = uniq([...Object.keys(CMDS), ...Object.keys(T.aliases)]).filter(n => n.startsWith(part)).sort();
+    const names = uniq([...Object.keys(CMDS), ...Object.keys(BASH_BUILTINS), ...Object.keys(T.aliases), ...Object.keys(T.fn || {})]).filter(n => n.startsWith(part)).sort();
     if (names.length === 1) inp.value = names[0] + ' ';
     else if (names.length > 1) T.print(T.promptText() + v + '\n' + names.join('  '));
     return;
@@ -280,227 +329,4 @@ function openTermPager(T, title, text) {
     T.termEl.appendChild(ov);
     setTimeout(() => ov.focus(), 20);
   });
-}
-
-// ---------- Bash parser, pipeline, redirection & execution ----------
-function splitBashTop(s, ops) {
-  const out = []; let cur = '', q = null, escNext = false;
-  for (let i = 0; i < s.length; i++) {
-    const ch = s[i];
-    if (escNext) { cur += ch; escNext = false; continue; }
-    if (ch === '\\' && q !== "'") { cur += ch; escNext = true; continue; }
-    if (q) { cur += ch; if (ch === q) q = null; continue; }
-    if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; }
-    if (ch === '#') { if (i === 0 || /\s/.test(s[i - 1])) break; }
-    let matched = null;
-    for (const op of ops) if (s.startsWith(op, i)) { matched = op; break; }
-    if (matched) { out.push({ text: cur, op: matched }); cur = ''; i += matched.length - 1; continue; }
-    cur += ch;
-  }
-  out.push({ text: cur, op: null });
-  return out;
-}
-
-function tokenizeBash(str, T) {
-  const words = []; let segs = [], cur = '', hasWord = false, q = null, escNext = false;
-  const expandVars = s => s.replace(/\$([A-Za-z_][A-Za-z0-9_]*|\?|\$)/g, (_, v) => {
-    if (v === '?') return String(T.lastExit);
-    if (v === '$') return String(T.pid || 2100);
-    if (v === 'PWD') return T.cwd;
-    return T.env[v] != null ? T.env[v] : '';
-  });
-  const pushSeg = (txt, kind) => { if (txt) segs.push({ txt, kind }); cur = ''; };
-  const finishWord = () => {
-    if (!hasWord) return;
-    if (q) pushSeg(cur, q === "'" ? 'single' : 'double');
-    else pushSeg(cur, 'unquoted');
-    words.push(segs);
-    segs = []; cur = ''; hasWord = false; q = null;
-  };
-  for (let i = 0; i < str.length; i++) {
-    const ch = str[i];
-    if (escNext) { cur += ch; hasWord = true; escNext = false; continue; }
-    if (ch === '\\' && q !== "'") { escNext = true; hasWord = true; continue; }
-    if (q) {
-      if (ch === q) {
-        pushSeg(cur, q === "'" ? 'single' : 'double');
-        q = null;
-      } else cur += ch;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      if (cur) pushSeg(cur, 'unquoted');
-      q = ch; hasWord = true; continue;
-    }
-    if (/\s/.test(ch)) { finishWord(); continue; }
-    cur += ch; hasWord = true;
-  }
-  finishWord();
-
-  const final = [];
-  for (const wSegs of words) {
-    const hasQuoted = wSegs.some(s => s.kind !== 'unquoted');
-    let w = wSegs.map(s => s.kind === 'single' ? s.txt : expandVars(s.txt)).join('');
-    if (!hasQuoted && (w === '~' || w.startsWith('~/'))) w = expandTilde(w, T.user);
-    if (!hasQuoted && /[*?]/.test(w)) {
-      const dirPart = w.includes('/') ? w.slice(0, w.lastIndexOf('/') + 1) : '';
-      const pat = w.slice(dirPart.length);
-      const base = normPath(dirPart || '.', T.cwd, T.user);
-      const re = new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
-      try {
-        const matches = fsList(base, T.tok(), pat.startsWith('.')).filter(n => re.test(n.n)).map(n => dirPart + n.n);
-        if (matches.length) { final.push(...matches); continue; }
-      } catch (e) {}
-    }
-    final.push(w);
-  }
-  return final;
-}
-
-function makeBashIo(T, capture) {
-  const io = {
-    lines: [],
-    errLines: [],
-    print: s => { if (capture) io.lines.push(...String(s).split('\n')); else T.print(s); },
-    err: s => { if (capture) io.errLines.push(...String(s).split('\n')); else T.print(s, 'err'); },
-    sleep: ms => new Promise(res => {
-      if (T.cancel || T.closed) return res(false);
-      const wakers = (T._wakers = T._wakers || []);
-      const done = ok => {
-        clearTimeout(tid);
-        const idx = wakers.indexOf(wake);
-        if (idx >= 0) wakers.splice(idx, 1);
-        res(ok);
-      };
-      const wake = () => done(false);
-      const tid = setTimeout(() => done(!T.cancel && !T.closed), ms);
-      wakers.push(wake);
-    }),
-    get cancelled() { return T.cancel; },
-  };
-  return io;
-}
-
-async function runBashLine(T, rawLine) {
-  let line = String(rawLine || '').trim();
-  if (!line || line.startsWith('#')) return;
-  if (line === '!!') {
-    if (!T.hist.length) { T.print('bash: !!: event not found', 'err'); T.lastExit = 1; return; }
-    line = T.hist[T.hist.length - 1];
-    T.print(line);
-  } else if (/^!\d+$/.test(line)) {
-    const idx = +line.slice(1) - 1;
-    if (!T.hist[idx]) { T.print(`bash: ${line}: event not found`, 'err'); T.lastExit = 1; return; }
-    line = T.hist[idx];
-    T.print(line);
-  }
-  // Persist history
-  if (rawLine.trim() && !rawLine.startsWith(' ')) {
-    T.hist.push(line); T.hi = T.hist.length;
-    try {
-      const u = userByName(T.user);
-      if (u && getNode(u.home)) fsWrite(u.home + '/.bash_history', T.hist.slice(-500).join('\n') + '\n', T.tok());
-    } catch (e) {}
-  }
-
-  const seq = splitBashTop(line, ['&&', '||', ';']);
-  let prevOp = null;
-  for (const part of seq) {
-    const cmdText = part.text.trim();
-    if (prevOp === '&&' && T.lastExit !== 0) { prevOp = part.op; continue; }
-    if (prevOp === '||' && T.lastExit === 0) { prevOp = part.op; continue; }
-    if (cmdText) await runPipeline(T, cmdText);
-    prevOp = part.op;
-    if (T.closed || T.cancel) break;
-  }
-}
-
-async function runPipeline(T, line) {
-  // Handle output redirections at the end of a pipeline: >> file, > file, 2>/dev/null, 2>&1
-  let redir = null, errNull = false, errToOut = false;
-  if (/\s+2>&1\s*$/.test(line)) { errToOut = true; line = line.replace(/\s+2>&1\s*$/, ''); }
-  if (/\s+2>\s*\/dev\/null\s*$/.test(line)) { errNull = true; line = line.replace(/\s+2>\s*\/dev\/null\s*$/, ''); }
-  const rm = line.match(/^(.*?)\s*(>>|>)\s*("[^"]+"|'[^']+'|\S+)\s*$/);
-  if (rm) {
-    line = rm[1];
-    redir = { append: rm[2] === '>>', path: rm[3].replace(/^["']|["']$/g, '') };
-  }
-  const stages = splitBashTop(line, ['|']).map(x => x.text.trim()).filter(Boolean);
-  let stdinLines = null;
-  for (let i = 0; i < stages.length; i++) {
-    const last = i === stages.length - 1;
-    const capture = !last || !!redir;
-    const io = makeBashIo(T, capture);
-    if (errNull) io.err = () => {};
-    if (errToOut) io.err = io.print;
-    await execSimpleCmd(T, stages[i], io, stdinLines);
-    stdinLines = io.lines;
-    if (capture && io.errLines.length && !errNull) {
-      if (errToOut) stdinLines.push(...io.errLines);
-      else for (const el of io.errLines) T.print(el, 'err');
-    }
-    if (T.cancel || T.closed) return;
-  }
-  if (redir) {
-    if (redir.path === '/dev/null') return;
-    const target = normPath(redir.path, T.cwd, T.user);
-    const content = stdinLines.join('\n') + (stdinLines.length ? '\n' : '');
-    try {
-      if (redir.append) fsAppend(target, content, T.tok());
-      else fsWrite(target, content, T.tok());
-    } catch (e) { T.print(`bash: ${redir.path}: ${e.message}`, 'err'); T.lastExit = 1; }
-  }
-}
-
-async function execSimpleCmd(T, raw, io, stdin) {
-  let toks = tokenizeBash(raw, T);
-  if (!toks.length) return;
-  // Inline VAR=VAL assignments
-  while (toks.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(toks[0])) {
-    const eq = toks[0].indexOf('=');
-    const k = toks[0].slice(0, eq), v = toks[0].slice(eq + 1);
-    if (toks.length === 1) { T.env[k] = v; T.lastExit = 0; return; }
-    toks.shift();
-  }
-  // Alias expansion
-  if (T.aliases[toks[0]]) {
-    const al = tokenizeBash(T.aliases[toks[0]], T);
-    toks = al.concat(toks.slice(1));
-  }
-  const cmd = toks[0], args = toks.slice(1);
-  if (CMDS[cmd]) {
-    const binPath = ['/usr/bin/' + cmd, '/usr/sbin/' + cmd].find(p => getNode(p));
-    if (binPath && typeof auditLogExec === 'function') {
-      auditLogExec({ pid: newPid(), ppid: T.pid || 1, user: T.user, name: cmd, path: binPath, cmd: [binPath, ...args].join(' ') });
-    }
-    const code = await CMDS[cmd](T, args, io, stdin);
-    T.lastExit = code === undefined ? 0 : code;
-    return;
-  }
-  // Path execution: ./script.sh or /usr/bin/ls
-  if (cmd.includes('/')) {
-    const abs = normPath(cmd, T.cwd, T.user);
-    const n = getNode(abs);
-    if (!n) { io.err(`bash: ${cmd}: No such file or directory`); T.lastExit = 127; return; }
-    if (n.t === 'd') { io.err(`bash: ${cmd}: Is a directory`); T.lastExit = 126; return; }
-    if (!(n.mode & 0o111)) { io.err(`bash: ${cmd}: Permission denied`); T.lastExit = 126; return; }
-    const base = baseName(abs);
-    if (n.bin && CMDS[base]) {
-      const code = await CMDS[base](T, args, io, stdin);
-      T.lastExit = code === undefined ? 0 : code;
-      return;
-    }
-    if (n.text != null) {
-      const p = spawnProc({ name: base, path: abs, cmd: [abs, ...args].join(' '), user: T.user, ppid: T.pid || 1, tty: T.tty, kind: 'bg' });
-      for (const ln of n.text.split(/\r?\n/)) {
-        const s = ln.trim();
-        if (!s || s.startsWith('#')) continue;
-        await runBashLine(T, s);
-      }
-      killProc(p.pid, 15);
-      return;
-    }
-  }
-  io.err(`${cmd}: command not found`);
-  T.lastExit = 127;
 }

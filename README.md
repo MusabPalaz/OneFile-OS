@@ -26,8 +26,9 @@ The OneFileOS project spans both **Windows-style** and **Linux** standalone sing
 
 ### Terminals & System Administration
 - **Windows Terminal (`wt.exe`):** Multi-tab terminal with vertical/horizontal split panes (`Alt+Shift+D`, `Alt+Shift+-`), profile selector (`Windows PowerShell`, `Command Prompt`, Admin profiles), and in-pane text search (`Ctrl+Shift+F`).
-- **Command Prompt & PowerShell:** Authentic command-line utilities (`ipconfig`, `ping`, `tracert`, `nslookup`, `netstat`, `arp`, `route`, `wevtutil`, `certutil`, `vssadmin`, `reg`, `sc`, `schtasks`, `diskpart`, `icacls`, `Get-WinEvent`, etc.).
+- **Command Prompt & PowerShell:** Authentic command-line utilities (`ipconfig`, `ping`, `tracert`, `nslookup`, `netstat`, `arp`, `route`, `wevtutil`, `certutil`, `vssadmin`, `reg`, `sc`, `schtasks`, `diskpart`, `icacls`, `Get-WinEvent`, etc.). PowerShell also evaluates expressions, variables, `if`/`foreach`/`for`/`while`, script blocks, `.ps1` scripts with execution policies, and `-EncodedCommand`.
 - **MMC & Admin Tools:** Task Manager, Resource Monitor, Registry Editor (`regedit`), Task Scheduler, Services (`services.msc`), Local Users & Groups, Local Security Policy, Group Policy Editor, Device Manager, Disk Management, Windows Defender Firewall (`wf.msc`), IIS Manager, and Shared Folders (SMB).
+- **Active Directory (RSAT):** Active Directory Users and Computers (`dsa.msc`), Group Policy Management (`gpmc.msc`) with a GPO editor, and `ActiveDirectory` cmdlets (`Get-ADUser`, `Get-ADGroupMember`, `Search-ADAccount`, `Unlock-ADAccount`, `Get-GPO`, ...) for a simulated `example.com` domain.
 
 ### Blue-Team / SOC & Forensics
 - **Event Viewer & Sysmon:** `Security`, `System`, `Application`, PowerShell Script Block Logging, Defender, and `Microsoft-Windows-Sysmon/Operational` (`Event ID 1` Process Create with SHA-256 hash, `3` Network Connection, `11` File Create, `13` Registry Value Set, `22` DNS Query), plus `.evtx` export/import and `wevtutil` / `Get-WinEvent` querying.
@@ -38,6 +39,14 @@ The OneFileOS project spans both **Windows-style** and **Linux** standalone sing
 ### Networking & Packet Analysis
 - **Network Topology Simulator:** Interactive canvas with routers, Layer 2 switches, PCs, laptops, and servers; VLANs, OSPF, RIP, DHCP, ARP, static routing, auto subnet mask calculation, Telnet/SSH router CLI, `.pkt` topology import, and PuTTY client.
 - **Packet Analyzer (Wireshark-style):** Live & snapshot capture, display filters (`icmp`, `dns`, `ip.addr == ...`, `tcp.port != ...`), **Follow TCP / UDP / HTTP Stream**, hex/protocol dissection, **Libpcap binary `.pcap` export/import/save**, and Statistics dialogs (**Protocol Hierarchy**, **Conversations**, **Endpoints**, **I/O Graphs**).
+
+---
+
+## Key Features (Linux Lab Edition)
+
+- **Real Bash behavior:** pipes, redirection, here-documents, variables, arrays, `$(...)`, `$((...))`, globbing, `if`/`for`/`while`/`case`, functions, jobs, and shell scripts.
+- **220+ commands:** `grep`, `awk`, `sed`, `find`, `jq`, `journalctl`, `systemctl`, `ss`, `dig`, `tcpdump`, `nmap`, `openssl`, `ssh-keygen`, `ufw`, `auditctl`, `faillock`, and more, with colored output and command-line editing.
+- **GNOME-style desktop:** Files, Text Editor, System Monitor, Logs, Disks, Settings, firewall (GUFW), and an external **Student Laptop** for SSH/SFTP tests.
 
 ---
 

@@ -631,6 +631,9 @@ function wsComputeIoSeries(pkts, bucketSec = 1) {
   const list = Array.isArray(pkts) ? pkts : [];
   if (!list.length) return { bucketSec, buckets: [], maxPkts: 0, maxBytes: 0 };
   const t0 = list[0].ts || 0;
+  // long captures get a wider interval (like Wireshark's Interval setting), so quiet times stay visible as gaps
+  const span = Math.max(...list.map(p => p.ts || t0)) - t0;
+  bucketSec = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600, 7200, 21600, 43200, 86400].find(b => b >= bucketSec && span / 1000 / b < 100) || 604800;
   const map = new Map();
   let maxIdx = 0;
   for (const p of list) {
@@ -645,12 +648,7 @@ function wsComputeIoSeries(pkts, bucketSec = 1) {
     b.byProto[pr] = (b.byProto[pr] || 0) + 1;
   }
   const buckets = [];
-  const capBuckets = Math.min(maxIdx / bucketSec + 1, 120);
-  if (capBuckets <= 60) {
-    for (let s = 0; s <= maxIdx; s += bucketSec) buckets.push(map.get(s) || { sec: s, totalPkts: 0, totalBytes: 0, byProto: {} });
-  } else {
-    for (const k of [...map.keys()].sort((a, b) => a - b)) buckets.push(map.get(k));
-  }
+  for (let s = 0; s <= maxIdx; s += bucketSec) buckets.push(map.get(s) || { sec: s, totalPkts: 0, totalBytes: 0, byProto: {} });
   const maxPkts = Math.max(1, ...buckets.map(b => b.totalPkts));
   const maxBytes = Math.max(1, ...buckets.map(b => b.totalBytes));
   return { bucketSec, buckets, maxPkts, maxBytes };
@@ -811,12 +809,13 @@ function openWsEndpoints(parentWin, getSourcePkts, onApplyFilter) {
   return sw;
 }
 
+const ivText = s => s < 60 ? `${s} s` : s < 3600 ? `${s / 60} min` : s < 86400 ? `${s / 3600} h` : `${s / 86400} d`;
 function openWsIoGraph(parentWin, getSourcePkts) {
   const sw = openWin({ title: 'I/O Graphs - Wireshark', icon: 'wireshark', app: 'ws-stats', parent: parentWin, w: 740, h: 420, minW: 520, minH: 300 });
   let limitFilter = false;
   let metric = 'pkts';
   const chk = h('input', { type: 'checkbox' });
-  const metSel = h('select', { class: 'ws-sel' }, h('option', { value: 'pkts' }, 'Packets / sec'), h('option', { value: 'bytes' }, 'Bytes / sec'));
+  const metSel = h('select', { class: 'ws-sel' }, h('option', { value: 'pkts' }, 'Packets / interval'), h('option', { value: 'bytes' }, 'Bytes / interval'));
   const chartBox = h('div', { class: 'ws-io-box' });
   const summaryEl = h('div', { class: 'small muted' });
 
@@ -838,7 +837,7 @@ function openWsIoGraph(parentWin, getSourcePkts) {
     const svg = `<svg class="ws-io-svg" viewBox="0 0 ${W} ${H}"><line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ch}" stroke="#94a3b8" stroke-width="1"/><line x1="${padL}" y1="${padT + ch}" x2="${W - padR}" y2="${padT + ch}" stroke="#94a3b8" stroke-width="1"/><text x="${padL - 6}" y="${padT + 8}" font-size="10" fill="#64748b" text-anchor="end">${maxV}</text><text x="${padL - 6}" y="${padT + ch}" font-size="10" fill="#64748b" text-anchor="end">0</text><text x="${padL}" y="${H - 6}" font-size="10" fill="#64748b">0s</text><text x="${W - padR}" y="${H - 6}" font-size="10" fill="#64748b" text-anchor="end">${io.buckets.length ? io.buckets[io.buckets.length - 1].sec + 's' : '0s'}</text>${bars}</svg>`;
     clear(chartBox);
     chartBox.innerHTML = svg;
-    summaryEl.textContent = `Packets: ${pkts.length}  ·  Buckets: ${io.buckets.length} (1s interval)  ·  Peak: ${maxV} ${metric === 'bytes' ? 'bytes/s' : 'pkts/s'}`;
+    summaryEl.textContent = `Packets: ${pkts.length}  ·  Buckets: ${io.buckets.length} (${ivText(io.bucketSec)} interval)  ·  Peak: ${maxV} ${metric === 'bytes' ? 'bytes' : 'packets'} per interval`;
   }
   chk.addEventListener('change', () => { limitFilter = !!chk.checked; draw(); });
   metSel.addEventListener('change', () => { metric = metSel.value; draw(); });
@@ -1770,6 +1769,7 @@ function openWireshark(c) {
   });
 
   const statPkts = limit => (limit ? getFiltered() : packets);
+  const setFilter = expr => { ui.filterExpr = expr; filterInp.value = expr; renderAll(); };
   bStats.onclick = e => {
     e.stopPropagation();
     const r = bStats.getBoundingClientRect();

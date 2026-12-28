@@ -57,7 +57,7 @@ function extOf(name) { const i = name.lastIndexOf('.'); return i > 0 ? lc(name.s
 function virtualNode(path) {
   const p = normPath(path);
   if (p === '/proc') return D('proc', [
-    F('cpuinfo', 0), F('meminfo', 0), F('uptime', 0), F('version', 0), F('loadavg', 0),
+    F('cpuinfo', 0), F('meminfo', 0), F('uptime', 0), F('version', 0), F('loadavg', 0), F('swaps', 0), F('mounts', 0),
     D('net', [F('tcp', 0)]),
     ...RT.procs.map(pr => D(String(pr.pid), [])),
   ], { ro: true });
@@ -79,6 +79,8 @@ function virtualNode(path) {
     const l = ((RT.cpuTotal || 4) / 100 * 1.4).toFixed(2);
     return F('loadavg', 0, { text: `${l} ${(l * 0.85).toFixed(2)} ${(l * 0.7).toFixed(2)} 1/${RT.procs.length + 120} ${RT.nextPid || 1200}\n`, mode: 0o444, ro: true });
   }
+  if (p === '/proc/swaps') return F('swaps', 0, { text: 'Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n/swap.img                               file\t\t2097148\t\t0\t\t-2\n', mode: 0o444, ro: true });
+  if (p === '/proc/mounts') return F('mounts', 0, { text: '/dev/nvme0n1p2 / ext4 rw,relatime,errors=remount-ro 0 0\nproc /proc proc rw,nosuid,nodev,noexec,relatime 0 0\n/dev/nvme0n1p1 /boot/efi vfat rw,relatime 0 0\n', mode: 0o444, ro: true });
   if (p === '/proc/net') return D('net', [F('tcp', 0)], { ro: true });
   if (p === '/proc/net/tcp') {
     const lines = ['  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode'];

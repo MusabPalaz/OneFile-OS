@@ -43,7 +43,7 @@ function addJournal(o) {
   return entry;
 }
 
-const addAuthLog = (tag, msg, o = {}) => addJournal(Object.assign({ unit: o.unit || 'ssh.service', tag, cat: 'auth', prio: o.prio != null ? o.prio : 6, msg }, o));
+const addAuthLog = (tag, msg, o = {}) => addJournal(Object.assign({ unit: o.unit || (/^sshd/.test(tag) ? 'ssh.service' : /^gdm/.test(tag) ? 'gdm.service' : tag), tag, cat: 'auth', prio: o.prio != null ? o.prio : 6, msg }, o));
 const addSyslog = (unit, tag, msg, o = {}) => addJournal(Object.assign({ unit, tag, cat: o.cat || 'system', prio: o.prio != null ? o.prio : 6, msg }, o));
 const addKernLog = (msg, o = {}) => addJournal(Object.assign({ unit: 'kernel', tag: 'kernel', cat: 'kern', prio: o.prio != null ? o.prio : 6, msg }, o));
 const addUfwLog = (msg, t) => addJournal({ unit: 'ufw.service', tag: 'kernel', cat: 'ufw', prio: 4, msg, t });

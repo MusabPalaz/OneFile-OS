@@ -17,6 +17,7 @@ function migrateState() {
   if (!s32) return;
   if (!s32.c['diskpart.exe']) s32.c['diskpart.exe'] = X('diskpart.exe', 223232, 'DiskPart');
   for (const [n, s, d] of CMD_EXES) if (!s32.c[lc(n)]) s32.c[lc(n)] = X(n, s, d);
+  for (const [n, s, d] of [['dsa.msc', 144998, 'Active Directory Users and Computers'], ['gpmc.msc', 146389, 'Group Policy Management']]) if (!s32.c[n]) s32.c[n] = X(n, s, d);
   migrateMotw(ST.fs);   // downloads get a real Zone.Identifier stream
   seedPrefetch();       // C:\Windows\Prefetch has the programs run in the first two weeks
   seedPsHistory();      // Master's PowerShell history file

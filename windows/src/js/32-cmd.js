@@ -203,7 +203,7 @@ const swv = (args, name) => { const i = args.findIndex(a => lc(a) === '/' + name
 // io collects output for pipes and redirection
 function makeIo(T, capture) {
   const io = {
-    lines: [],
+    lines: [], capture,
     print: s => { if (capture) io.lines.push(...String(s).split('\n')); else T.print(s); },
     err: s => T.print(s, T.mode === 'ps' ? 'err' : ''),
     sleep: ms => new Promise(res => {
@@ -366,8 +366,20 @@ CMDS.date = (T, a, io) => io.print(sw(a, 't') ? fmtDT(Date.now(), 'cmddate') : `
 CMDS.time = (T, a, io) => { const p = localParts(Date.now()); io.print(sw(a, 't') ? fmtDT(Date.now(), 'time') : `The current time is: ${pad(p.h)}:${pad(p.mi)}:${pad(p.s)}.${pad(randInt(0, 99))}`); };
 CMDS.cmd = (T, a, io, rest) => { const m = rest.match(/^\/[ck]\s+(.*)$/i); if (m) return cmdLine(T, m[1].replace(/^"(.*)"$/, '$1')); T.stack.push('cmd'); io.print(`Microsoft Windows [Version 10.0.${OS.build}.${ST.upd.ubr}]\n(c) Microsoft Corporation. All rights reserved.\n`); };
 CMDS.powershell = CMDS.pwsh = async (T, a, io, rest) => {
-  const m = rest.match(/^(?:-noprofile\s+)?-(?:command|c)\s+(.*)$/i);
-  if (m) { const prev = T.mode; T.mode = 'ps'; if (!T.ps) T.ps = { loc: T.cwd, vars: {}, hist: [] }; await psLine(T, m[1].replace(/^"(.*)"$/, '$1'), io); T.mode = prev; return; }
+  // powershell [-NoProfile] [-ExecutionPolicy Bypass] [-Command ... | -File x.ps1 | -EncodedCommand ...]
+  let r = rest, policy = null, m;
+  while ((m = r.match(/^-(noprofile|nop|nologo|noninteractive|noni|sta|windowstyle|w|executionpolicy|ep|exec)\b\s*/i))) {
+    r = r.slice(m[0].length);
+    if (/^(windowstyle|w|ep|exec|executionpolicy)$/i.test(m[1])) { const v = (r.match(/^\S+\s*/) || [''])[0]; if (/^e/i.test(m[1])) policy = v.trim(); r = r.slice(v.length); }
+  }
+  m = r.match(/^-(command|c|file|f|encodedcommand|enc|ec|e)\s+([\s\S]*)$/i) || (r && !r.startsWith('-') ? [r, 'c', r] : null);
+  if (m) {
+    let cmd = m[2].replace(/^"([\s\S]*)"$/, '$1'); const k = lc(m[1]);
+    if (/^e/.test(k)) { try { const b = atob(cmd.trim()); cmd = ''; for (let i = 0; i + 1 < b.length; i += 2) cmd += String.fromCharCode(b.charCodeAt(i) | (b.charCodeAt(i + 1) << 8)); } catch (e) { return io.err('Cannot process the command because the value specified with -EncodedCommand is not properly encoded. The value must be Base64 encoded.'); } }
+    if (/^f/.test(k)) cmd = '& ' + (/[\\/]/.test(cmd) ? cmd : '.\\' + cmd);
+    const prev = T.mode, ps = T.ps; T.mode = 'ps'; T.ps = { loc: ps ? ps.loc : T.cwd, vars: {}, hist: [], policy };
+    try { await psLine(T, cmd, io); } finally { T.mode = prev; T.ps = ps; } return;
+  }
   T.stack.push(T.mode); psStart(T, false);
 };
 CMDS.start = (T, a, io, rest) => { const r = rest.replace(/^""\s*/, '').trim(); if (!r) { launchApp('cmd', { cwd: T.cwd }); return; } const p = normPath(splitCmd(r).exe, T.cwd); if (getNode(p)) launchExe(p, splitCmd(r).args, { user: T.user, elevated: T.elevated, noPrompt: T.elevated }); else runCommand(r, { elevated: T.elevated }); };

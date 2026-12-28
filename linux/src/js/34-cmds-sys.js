@@ -20,49 +20,9 @@ CMDS.hostnamectl = (T, a, io) => {
   if (a[0] === 'set-hostname' && a[1]) return CMDS.hostname(T, [a[1]], io);
   io.print(` Static hostname: ${ST.hostname}\n       Icon name: computer-vm\n         Chassis: vm\n      Machine ID: 7c3d8e1a4b294481a92c001f4e8b7a12\n         Boot ID: ${guid().replace(/-/g, '')}\nOperating System: ${OS.name}\n          Kernel: Linux ${OS.kernel}\n    Architecture: x86-64\n Hardware Vendor: ${HW.maker}\n  Hardware Model: ${HW.model}`);
 };
-CMDS.timedatectl = (T, a, io) => {
-  if (a[0] === 'set-timezone' && a[1]) {
-    if (!T.tok().root) { io.err('Failed to set time zone: Interactive authentication required.'); return 1; }
-    ST.tz = a[1]; saveState(); return 0;
-  }
-  io.print(`               Local time: ${fmtDT(Date.now(), 'date')}\n           Universal time: ${new Date().toUTCString()}\n                Time zone: ${ST.tz}`);
-};
 CMDS.uptime = (T, a, io) => {
   const u = RT.session ? 1 + (RT.sshSessions || []).length : (RT.sshSessions || []).length;
   io.print(` ${fmtDT(Date.now(), 'hms')} up ${fmtUptime(Date.now() - (RT.bootTime || Date.now()))},  ${u} user${u === 1 ? '' : 's'},  load average: 0.14, 0.11, 0.08`);
-};
-CMDS.free = (T, a, io) => {
-  const hum = a.includes('-h'), mb = a.includes('-m');
-  const tot = HW.ramMB * 1024, used = procMemKB(), buf = 420000, free = Math.max(256000, tot - used - buf);
-  const f = kb => hum ? fmtSizeH(kb * 1024).padStart(7) : mb ? String(Math.round(kb / 1024)).padStart(7) : String(kb).padStart(11);
-  io.print(`               total        used        free      shared  buff/cache   available`);
-  io.print(`Mem:     ${f(tot)} ${f(used)} ${f(free)} ${f(38400)} ${f(buf)} ${f(free + buf)}`);
-  io.print(`Swap:    ${f(2097152)} ${f(0)} ${f(2097152)}`);
-};
-CMDS.df = (T, a, io) => {
-  const hum = a.includes('-h'), typ = a.includes('-T');
-  const used = diskUsed(), avail = Math.max(0, TOTAL_DISK - used), pct = Math.round(used / TOTAL_DISK * 100);
-  const f = b => hum ? fmtSizeH(b).padStart(6) : String(Math.round(b / 1024)).padStart(10);
-  io.print(`Filesystem     ${typ ? 'Type     ' : ''}${hum ? '  Size  Used Avail Use%' : ' 1K-blocks      Used Available Use%'} Mounted on`);
-  io.print(`/dev/nvme0n1p2 ${typ ? 'ext4     ' : ''}${f(TOTAL_DISK)} ${f(used)} ${f(avail)} ${String(pct).padStart(3)}% /`);
-  io.print(`/dev/nvme0n1p1 ${typ ? 'vfat     ' : ''}${hum ? '  511M  6.1M  505M   2%' : '    523248      6240    517008   2%'} /boot/efi`);
-  if (ST.usb.plugged && ST.usb.mounted) {
-    const uUsed = treeSize(ST.usb.root), uAvail = Math.max(0, USB_DEV.size - uUsed);
-    io.print(`${USB_DEV.part.padEnd(14)} ${typ ? 'vfat     ' : ''}${f(USB_DEV.size)} ${f(uUsed)} ${f(uAvail)} ${String(Math.round(uUsed / USB_DEV.size * 100)).padStart(3)}% ${usbMountPath()}`);
-  }
-  for (const m of ST.mounts || []) {
-    io.print(`//${NAS_INFO.ip}/${m.share}`.padEnd(14) + ` ${typ ? 'cifs     ' : ''}${hum ? '  2.0T  410G  1.6T  21%' : '2147483648 429916160 1717567488  21%'} ${m.target}`);
-  }
-};
-CMDS.du = (T, a, io) => {
-  const { flags, pos } = parseFlags(a);
-  const targets = pos.length ? pos : ['.'];
-  for (const t of targets) {
-    const w = walk(normPath(t, T.cwd, T.user));
-    if (!w) { io.err(`du: cannot access '${t}': No such file or directory`); return 1; }
-    const sz = treeSize(w.node);
-    io.print(`${flags.has('h') ? fmtSizeH(sz).padEnd(8) : Math.ceil(sz / 1024) + '\t'}${t}`);
-  }
 };
 CMDS.lsblk = (T, a, io) => {
   io.print('NAME        MAJ:MIN RM   SIZE RO TYPE MOUNTPOINTS');
@@ -126,24 +86,7 @@ CMDS.lsusb = (T, a, io) => {
   io.print('Bus 002 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub');
   if (ST.usb.plugged) io.print(`Bus 002 Device 003: ID 0781:5567 SanDisk Corp. ${USB_DEV.product}`);
 };
-CMDS.dmesg = (T, a, io) => {
-  const list = queryJournal({ kern: true, lines: 80 });
-  for (const e of list) io.print(`[${((e.t - (RT.bootTime || e.t)) / 1000).toFixed(6).padStart(12)}] ${e.msg}`);
-};
-
 // ===== Processes & Signals =====
-CMDS.ps = (T, a, io) => {
-  const aux = a.some(x => x.includes('aux') || x.includes('a') || x.includes('e'));
-  const forest = a.includes('--forest') || a.includes('f');
-  const list = aux ? RT.procs : RT.procs.filter(p => p.user === T.user);
-  io.print('USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND');
-  const totMem = HW.ramMB * 1024;
-  for (const p of list.slice().sort((x, y) => x.pid - y.pid)) {
-    const pctMem = ((p.mem || 0) / totMem * 100).toFixed(1);
-    const prefix = forest && p.ppid > 1 ? ' \\_ ' : '';
-    io.print(`${p.user.padEnd(10).slice(0, 10)} ${String(p.pid).padStart(5)} ${p.cpu.toFixed(1).padStart(4)} ${pctMem.padStart(4)} ${String(Math.round((p.mem || 100) * 2.4)).padStart(6)} ${String(p.mem || 0).padStart(5)} ${(p.tty || '?').padEnd(8)} ${(p.stat || 'Ss').padEnd(4)} ${fmtDT(p.start, 'hm24')}   0:00 ${prefix}${p.cmd}`);
-  }
-};
 CMDS.top = (T, a, io) => {
   io.print(`top - ${fmtDT(Date.now(), 'hms')} up ${fmtUptime(Date.now() - (RT.bootTime || Date.now()))},  1 user,  load average: 0.14, 0.11, 0.08`);
   io.print(`Tasks: ${RT.procs.length} total,   1 running, ${RT.procs.length - 1} sleeping,   0 stopped,   0 zombie`);
@@ -154,7 +97,6 @@ CMDS.top = (T, a, io) => {
     io.print(`${String(p.pid).padStart(7)} ${p.user.padEnd(9).slice(0, 9)} 20   0 ${String(p.mem * 2).padStart(7)} ${String(p.mem).padStart(6)}   4200 S ${p.cpu.toFixed(1).padStart(5)} ${((p.mem / (HW.ramMB * 1024)) * 100).toFixed(1).padStart(5)}   0:00.12 ${p.name}`);
   }
 };
-CMDS.htop = CMDS.top;
 CMDS.pgrep = (T, a, io) => {
   const { flags, opts, pos } = parseFlags(a, ['u']);
   const pat = pos[0] || '';
@@ -211,61 +153,6 @@ CMDS.who = (T, a, io) => {
   for (const s of RT.sshSessions || []) io.print(`${s.user.padEnd(10)} ${s.tty.padEnd(12)} ${fmtDT(s.start, 'iso_sec').slice(0, 16)} (${s.ip})`);
 };
 CMDS.w = (T, a, io) => { CMDS.uptime(T, [], io); io.print('USER     TTY      FROM             LOGIN@   IDLE   WHAT'); if (RT.session) io.print(`${RT.session.user.padEnd(8)} tty2     :0               ${fmtDT(RT.session.start, 'hm24')}    0.00s gnome-shell`); for (const s of RT.sshSessions || []) io.print(`${s.user.padEnd(8)} ${s.tty.padEnd(8)} ${s.ip.padEnd(16)} ${fmtDT(s.start, 'hm24')}    0.00s -bash`); };
-CMDS.last = (T, a, io) => { for (const r of ST.wtmp.slice().reverse().slice(0, 20)) io.print(`${r.user.padEnd(10)} ${r.tty.padEnd(10)} ${r.host.padEnd(16)} ${fmtDT(r.t, 'date')}`); };
-CMDS.lastb = (T, a, io) => {
-  if (!T.tok().root) { io.err('lastb: failed to open /var/log/btmp: Permission denied'); return 1; }
-  for (const r of ST.btmp.slice().reverse().slice(0, 20)) io.print(`${r.user.padEnd(10)} ${r.tty.padEnd(10)} ${r.host.padEnd(16)} ${fmtDT(r.t, 'date')}`);
-};
-
-CMDS.sudo = async (T, a, io) => {
-  if (!a.length) { io.err('usage: sudo [-l | -i | -k] [command...]'); return 1; }
-  if (a[0] === '-k') { T.sudoUntil = T.user === 'root' ? Infinity : 0; return 0; }
-  if (!isSudoer(T.user)) {
-    addAuthLog('sudo', `${T.user} : user NOT in sudoers ; TTY=${T.tty} ; PWD=${T.cwd} ; COMMAND=${a.join(' ')}`, { prio: 4, unit: 'sudo' });
-    io.err(`${T.user} is not in the sudoers file. This incident will be reported.`);
-    return 1;
-  }
-  if (Date.now() > T.sudoUntil && T.askPassword) {
-    let ok = false;
-    for (let i = 0; i < 3; i++) {
-      const pw = await T.askPassword(`[sudo] password for ${T.user}: `);
-      if (pw == null) return 1;
-      const r = authenticate(T.user, pw, 'sudo', T.rhost || '');
-      if (r.ok) { ok = true; T.sudoUntil = Date.now() + 300000; break; }
-      io.print('Sorry, try again.');
-    }
-    if (!ok) { io.err('sudo: 3 incorrect password attempts'); return 1; }
-  }
-  if (a[0] === '-l') {
-    io.print(`User ${T.user} may run the following commands on ${ST.hostname}:\n    (ALL : ALL) ALL`);
-    return 0;
-  }
-  if (a[0] === '-i' || a[0] === '-s') {
-    addAuthLog('sudo', `  ${T.user} : TTY=${T.tty} ; PWD=${T.cwd} ; USER=root ; COMMAND=/bin/bash`, { unit: 'sudo' });
-    T.user = 'root'; T.root = true; T.env.USER = 'root'; T.env.HOME = '/root'; T.sudoUntil = Infinity;
-    return 0;
-  }
-  addAuthLog('sudo', `  ${T.user} : TTY=${T.tty} ; PWD=${T.cwd} ; USER=root ; COMMAND=${a.join(' ')}`, { unit: 'sudo' });
-  const prevUser = T.user, prevRoot = T.root;
-  T.user = 'root'; T.root = true;
-  try { await execSimpleCmd(T, a.map(x => /\s/.test(x) ? `"${x}"` : x).join(' '), io, null); }
-  finally { T.user = prevUser; T.root = prevRoot; }
-  return T.lastExit;
-};
-
-CMDS.su = async (T, a, io) => {
-  const target = a.filter(x => x !== '-')[0] || 'root';
-  const u = userByName(target);
-  if (!u) { io.err(`su: user ${target} does not exist`); return 1; }
-  if (!T.root && T.askPassword) {
-    const pw = await T.askPassword('Password: ');
-    if (pw == null || !u.pw || pw !== u.pw) { addAuthLog('su', `FAILED SU (to ${target}) ${T.user} on ${T.tty}`, { prio: 4 }); io.err('su: Authentication failure'); return 1; }
-  }
-  addAuthLog('su', `(to ${target}) ${T.user} on ${T.tty}`);
-  T.user = u.name; T.root = u.uid === 0; T.env.USER = u.name; T.env.HOME = u.home;
-  if (a.includes('-')) T.cwd = u.home;
-};
-
 CMDS.useradd = (T, a, io) => {
   const { flags, opts, pos } = parseFlags(a, ['s', 'G', 'c', 'd']);
   if (!pos[0]) { io.err('Usage: useradd [options] LOGIN'); return 2; }
@@ -368,25 +255,8 @@ CMDS.systemctl = (T, a, io) => {
 };
 CMDS.service = (T, a, io) => a.length >= 2 ? CMDS.systemctl(T, [a[1], a[0]], io) : 1;
 
-CMDS.journalctl = (T, a, io) => {
-  const { flags, opts } = parseFlags(a, ['u', 'p', 'n', 'g', 'grep', 'o', 'since']);
-  const list = queryJournal({
-    unit: opts.u,
-    prio: opts.p != null ? +opts.p : null,
-    lines: opts.n ? +opts.n : (flags.has('e') ? 50 : 80),
-    kern: flags.has('k'),
-    boot: flags.has('b'),
-    reverse: flags.has('r'),
-    grep: opts.g || opts.grep,
-  });
-  for (const e of list) {
-    if (opts.o === 'json') io.print(JSON.stringify({ __REALTIME_TIMESTAMP: e.t * 1000, _SYSTEMD_UNIT: e.unit, SYSLOG_IDENTIFIER: e.tag, PRIORITY: String(e.prio), MESSAGE: e.msg }));
-    else io.print(`${fmtSyslogTs(e.t)} ${ST.hostname} ${e.tag}${e.pid ? '[' + e.pid + ']' : ''}: ${e.msg}`);
-  }
-};
-
-CMDS.crontab = async (T, a, io) => {
-  const { flags, opts } = parseFlags(a, ['u']);
+CMDS.crontab = async (T, a, io, stdin) => {
+  const { flags, opts, pos } = parseFlags(a, ['u']);
   const user = opts.u && T.tok().root ? opts.u : T.user;
   const path = '/var/spool/cron/crontabs/' + user;
   if (flags.has('l')) {
@@ -410,49 +280,17 @@ CMDS.crontab = async (T, a, io) => {
     addSyslog('cron.service', 'crontab', `(${user}) REPLACE (${user})`);
     return 0;
   }
-  io.err('Usage: crontab [-u user] {-l | -e | -r}'); return 1;
+  if (pos[0]) { // crontab FILE or crontab - : install a new table
+    const r = await readFiles(T, pos.slice(0, 1), stdin, io, 'crontab'); if (r.rc) return 1;
+    const bad = linesOf(r.text).findIndex(l => l.trim() && !/^\s*#/.test(l) && !/^\s*\w+\s*=/.test(l) && !/^\s*(@\w+|(\S+\s+){5})\s*\S/.test(l));
+    if (bad >= 0) { io.err(`"${pos[0]}":${bad}: bad minute\nerrors in crontab file, can't install.`); return 1; }
+    const u = userByName(user), n = fsWrite(path, r.text, makeToken('root', true), { mode: 0o600 }); if (u && n) { n.uid = u.uid; n.gid = u.gid; fsChanged(); }
+    addSyslog('cron.service', 'crontab', `(${user}) REPLACE (${user})`); bus.emit('cron'); return 0;
+  }
+  io.err('Usage: crontab [-u user] {-l | -e | -r | FILE | -}'); return 1;
 };
 
 // ===== Networking, UFW, SSH, SMB =====
-CMDS.ip = (T, a, io) => {
-  const sub = lc(a[0] || 'a');
-  const n = netIf();
-  if (sub === 'a' || sub === 'addr' || sub === 'address') {
-    io.print(`1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN\n    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00\n    inet 127.0.0.1/8 scope host lo\n    inet6 ::1/128 scope host`);
-    io.print(`2: ${HW.nic}: <BROADCAST,MULTICAST${n.up ? ',UP,LOWER_UP' : ''}> mtu 1500 state ${n.up ? 'UP' : 'DOWN'}\n    link/ether ${HW.mac} brd ff:ff:ff:ff:ff:ff`);
-    if (n.hasIp) io.print(`    inet ${n.ip}/${maskBits(n.mask)} brd 192.168.1.255 scope global ${n.dhcp ? 'dynamic ' : ''}${HW.nic}\n    inet6 ${HW.ll6}/64 scope link`);
-    return 0;
-  }
-  if (sub === 'r' || sub === 'route') {
-    if (n.gw) io.print(`default via ${n.gw} dev ${HW.nic} proto ${n.dhcp ? 'dhcp' : 'static'} metric 100`);
-    if (n.hasIp) io.print(`192.168.1.0/24 dev ${HW.nic} proto kernel scope link src ${n.ip} metric 100`);
-    return 0;
-  }
-  if (sub === 'n' || sub === 'neigh') {
-    for (const [ip, mac] of Object.entries(RT.arp)) io.print(`${ip} dev ${HW.nic} lladdr ${mac} REACHABLE`);
-    return 0;
-  }
-  io.print(`2: ${HW.nic}: <BROADCAST,MULTICAST${n.up ? ',UP,LOWER_UP' : ''}> state ${n.up ? 'UP' : 'DOWN'}`);
-};
-CMDS.ifconfig = (T, a, io) => CMDS.ip(T, ['a'], io);
-CMDS.route = (T, a, io) => CMDS.ip(T, ['r'], io);
-CMDS.arp = (T, a, io) => CMDS.ip(T, ['n'], io);
-
-CMDS.ss = (T, a, io) => {
-  const { flags } = parseFlags(a);
-  const onlyListen = flags.has('l'), showProc = flags.has('p');
-  const wantTcp = flags.has('t') || !flags.has('u'), wantUdp = flags.has('u') || !flags.has('t');
-  io.print('Netid  State      Recv-Q Send-Q   Local Address:Port      Peer Address:Port  ' + (showProc ? 'Process' : ''));
-  for (const c of connections()) {
-    if (c.proto === 'TCP' && !wantTcp) continue;
-    if (c.proto === 'UDP' && !wantUdp) continue;
-    if (onlyListen && c.state !== 'LISTEN' && c.proto === 'TCP') continue;
-    const procCol = showProc ? `users:(("${c.name}",pid=${c.pid},fd=3))` : '';
-    io.print(`${lc(c.proto).padEnd(6)} ${(c.state || 'UNCONN').padEnd(10)} 0      0      ${c.la.padEnd(23)} ${c.ra.padEnd(18)} ${procCol}`);
-  }
-};
-CMDS.netstat = CMDS.ss;
-
 CMDS.ping = async (T, a, io) => {
   const { opts, pos } = parseFlags(a, ['c']);
   const target = pos[0];
@@ -487,21 +325,6 @@ CMDS.traceroute = async (T, a, io) => {
     if (!(await io.sleep(150))) break;
   }
 };
-
-CMDS.dig = (T, a, io) => {
-  const host = a.find(x => !x.startsWith('@') && !x.startsWith('+'));
-  if (!host) return 1;
-  const r = resolveName(host, { noHosts: true });
-  if (r.err) { io.print(`;; connection timed out / NXDOMAIN for ${host}`); return 1; }
-  io.print(`; <<>> DiG 9.18.28-Ubuntu <<>> ${host}\n;; ANSWER SECTION:\n${host}.\t\t300\tIN\tA\t${r.ip}\n\n;; SERVER: ${r.server || '127.0.0.53'}#53`);
-};
-CMDS.nslookup = (T, a, io) => {
-  const host = a[0]; if (!host) return 1;
-  const r = resolveName(host, { noHosts: true });
-  if (r.err) { io.print(`** server can't find ${host}: NXDOMAIN`); return 1; }
-  io.print(`Server:\t\t${r.server || '127.0.0.53'}\nAddress:\t${r.server || '127.0.0.53'}#53\n\nNon-authoritative answer:\nName:\t${host}\nAddress: ${r.ip}`);
-};
-CMDS.host = (T, a, io) => { const r = resolveName(a[0], { noHosts: true }); if (r.err) return 1; io.print(`${a[0]} has address ${r.ip}`); };
 
 CMDS.curl = (T, a, io) => {
   const { flags, opts, pos } = parseFlags(a, ['o']);
@@ -707,4 +530,3 @@ CMDS['xdg-open'] = (T, a, io) => { if (!a[0]) return 1; xdgOpen(normPath(a[0], T
 CMDS.reboot = (T, a, io) => { if (!T.tok().root) { io.err('Failed to reboot: Interactive authentication required.'); return 1; } powerAction('restart'); };
 CMDS.poweroff = (T, a, io) => { if (!T.tok().root) { io.err('Failed to power off: Interactive authentication required.'); return 1; } powerAction('shutdown'); };
 CMDS.shutdown = CMDS.poweroff;
-CMDS.ssh = (T, a, io) => { io.print('Tip: To test external SSH connections into linuxlab from another machine,\nclick "Student Laptop" in the top-right bar!'); };

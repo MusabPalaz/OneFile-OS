@@ -46,25 +46,28 @@
 
 ### Terminal Kısayolları ve Bash Özellikleri
 - `Tab`: komut veya dosya yolu tamamlama
-- `↑` / `↓`: komut geçmişi (`~/.bash_history`), `!!`, `!n`
+- `↑` / `↓`: komut geçmişi (`~/.bash_history`), `Ctrl+R`: geçmişte arama, `!!`, `!n`, `!metin`
 - `Ctrl+C`: çalışan komutu (`ping`, `tail -f`, `sleep`, `python3 -m http.server`, `sudo` parola istemi dahil) anında durdurur (`$? = 130`)
-- `Ctrl+L`: ekranı temizler
-- Boru ve yönlendirme: `|`, `>`, `>>`, `2>/dev/null`, `2>&1`, `&&`, `||`, `;`
+- `Ctrl+D`: girdiyi bitirir / kabuktan çıkar, `Ctrl+U`: satırı siler, `Ctrl+L`: ekranı temizler
+- Boru ve yönlendirme: `|`, `>`, `>>`, `<`, `2>/dev/null`, `2>&1`, `<<EOF`, `<<<`, `<(komut)`, `&&`, `||`, `;`, `&`
+- Değişkenler ve açılımlar: `$X`, `${X:-değer}`, `${#X}`, `${X^^}`, diziler, `$(komut)`, `$((2+3))`, `{1..5}`, `*.txt`
+- Betikler: `if`, `for`, `while`, `until`, `case`, fonksiyonlar, `[ ]`, `[[ ]]`, `$1`, `$@`, `read`, `trap`, `set -e`, `set -x`; `./betik.sh` ile çalıştırma
+- Birden fazla satır yapıştırılabilir; yarım kalan komutta `>` istemi çıkar.
 - Hazır alias'lar: `ll` (`ls -alF`), `la` (`ls -A`), `l` (`ls -CF`)
-- Yardım: Komutları görmek için `help` veya `man <komut>` kullanabilirsin.
+- Yardım: `help`, `man <komut>`, `man -k <kelime>`, `<komut> --help`
 
-### Bash Komutları (148 Komut)
+### Bash Komutları (220'den fazla)
 
 | Kategori | Komutlar |
 |---|---|
-| **Dosya & Dizin** | `ls`, `cd`, `pwd`, `mkdir`, `rmdir`, `touch`, `cp`, `mv`, `rm`, `ln`, `tree`, `find`, `stat`, `file`, `basename`, `dirname`, `readlink`, `realpath`, `tar`, `xdg-open` |
-| **Metin İşleme, Arama & Düzenleme** | `cat`, `tac`, `head`, `tail` (`-f`), `less`, `more`, `grep`, `egrep`, `awk`, `sed`, `cut`, `sort`, `uniq`, `wc`, `tr`, `tee`, `diff`, `nl`, `echo`, `printf`, `nano`, `vi`, `vim` |
-| **Kullanıcı, İzin & Yetki** | `whoami`, `id`, `groups`, `users`, `who`, `w`, `sudo`, `su`, `passwd`, `useradd`, `adduser`, `usermod`, `userdel`, `groupadd`, `groupdel`, `gpasswd`, `faillock`, `chmod`, `chown`, `chgrp` |
-| **Süreç, Sistem & Disk** | `ps`, `top`, `htop`, `pgrep`, `pkill`, `kill`, `killall`, `sleep`, `free`, `uptime`, `uname`, `hostname`, `hostnamectl`, `timedatectl`, `lscpu`, `lspci`, `lsusb`, `lsblk`, `blkid`, `fdisk`, `df`, `du`, `mount`, `umount`, `dmesg`, `cal`, `date` |
-| **Ağ, Güvenlik Duvarı & Uzak Erişim** | `ip`, `ifconfig`, `route`, `arp`, `ss`, `netstat`, `lsof`, `ping`, `traceroute`, `dig`, `nslookup`, `host`, `curl`, `wget`, `ufw`, `iptables`, `ssh`, `smbclient`, `python3` (`-m http.server`, `-c`) |
-| **Servisler, Zamanlama & Paket Yönetimi** | `systemctl`, `service`, `crontab`, `apt`, `apt-get`, `dpkg`, `reboot`, `poweroff`, `shutdown` |
-| **Loglar, Denetim, Adli Analiz & Antivirüs** | `journalctl`, `last`, `lastb`, `auditctl`, `ausearch`, `aureport`, `sha256sum`, `sha1sum`, `md5sum`, `base64`, `strings`, `xxd`, `hexdump`, `clamscan`, `freshclam` |
-| **Kabuk & Yardım** | `env`, `printenv`, `export`, `unset`, `alias`, `history`, `which`, `whereis`, `type`, `man`, `help`, `clear`, `true`, `false`, `exit` |
+| **Dosya & Dizin** | `ls`, `cd`, `pwd`, `mkdir`, `rmdir`, `touch`, `cp`, `mv`, `rm`, `ln`, `tree`, `find`, `locate`, `stat`, `file`, `du`, `df`, `basename`, `dirname`, `readlink`, `realpath`, `mktemp`, `tar`, `gzip`, `gunzip`, `zcat`, `zip`, `unzip`, `xdg-open` |
+| **Metin İşleme, Arama & Düzenleme** | `cat`, `tac`, `head`, `tail` (`-f`), `less`, `more`, `grep`, `egrep`, `zgrep`, `awk`, `sed`, `cut`, `sort`, `uniq`, `wc`, `tr`, `tee`, `diff`, `cmp`, `comm`, `paste`, `column`, `fold`, `nl`, `rev`, `shuf`, `seq`, `xargs`, `echo`, `printf`, `expr`, `bc`, `jq`, `nano`, `vi`, `vim` |
+| **Kullanıcı, İzin & Yetki** | `whoami`, `id`, `groups`, `users`, `who`, `w`, `sudo`, `su`, `visudo`, `passwd`, `chage`, `useradd`, `adduser`, `usermod`, `userdel`, `groupadd`, `groupdel`, `gpasswd`, `getent`, `faillock`, `chmod`, `chown`, `chgrp`, `umask`, `getfacl`, `lsattr` |
+| **Süreç, Sistem & Disk** | `ps`, `pstree`, `pidof`, `top`, `htop`, `pgrep`, `pkill`, `kill`, `killall`, `jobs`, `bg`, `fg`, `wait`, `nice`, `nohup`, `timeout`, `watch`, `sleep`, `free`, `vmstat`, `swapon`, `lsmod`, `uptime`, `uname`, `lsb_release`, `hostname`, `hostnamectl`, `timedatectl`, `date`, `cal`, `lscpu`, `lspci`, `lsusb`, `lsblk`, `blkid`, `fdisk`, `mount`, `umount`, `dmesg` |
+| **Ağ, Güvenlik Duvarı & Uzak Erişim** | `ip`, `ifconfig`, `route`, `arp`, `ss`, `netstat`, `lsof`, `ping`, `traceroute`, `dig`, `nslookup`, `host`, `whois`, `curl`, `wget`, `nc`, `telnet`, `tcpdump`, `nmap` (`apt install` sonrası), `ufw`, `iptables`, `ssh`, `ssh-keygen`, `smbclient`, `python3` (`-c`, betik, `-m http.server`) |
+| **Servisler, Zamanlama & Paket Yönetimi** | `systemctl`, `service`, `crontab`, `apt`, `apt-get`, `apt-cache`, `dpkg`, `reboot`, `poweroff`, `shutdown` |
+| **Loglar, Denetim, Adli Analiz & Antivirüs** | `journalctl`, `logger`, `last`, `lastb`, `lastlog`, `auditctl`, `ausearch`, `aureport`, `sha256sum`, `sha1sum`, `md5sum`, `base64`, `openssl`, `strings`, `xxd`, `hexdump`, `clamscan`, `freshclam` |
+| **Kabuk & Yardım** | `bash`, `env`, `printenv`, `export`, `unset`, `set`, `source`, `test`, `read`, `alias`, `history`, `which`, `whereis`, `type`, `man`, `whatis`, `apropos`, `help`, `clear`, `true`, `false`, `exit` |
 
 > **Önemli not:** `ping` komutu gerçek Ubuntu'daki gibi `-c` sayısı verilmezse `Ctrl+C` ile durdurulana kadar sürekli paket gönderir. `apt`, `systemctl`, `ufw`, `iptables`, `auditctl`, `/etc/shadow` okuma ve sistem kullanıcı işlemleri yetki gerektirir (`sudo`).
 

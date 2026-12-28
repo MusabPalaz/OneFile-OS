@@ -114,7 +114,7 @@ function drawLaptop() {
         return;
       }
       if (user === 'root' && (sshCfg.permitRoot === 'no' || (sshCfg.permitRoot === 'prohibit-password' && pw))) {
-        addAuthLog('sshd', `Failed password for root from ${LAPTOP.ip} port ${randInt(42000, 61000)} ssh2 (PermitRootLogin ${sshCfg.permitRoot})`, { prio: 4 });
+        addAuthLog('sshd', `Failed password for root from ${LAPTOP.ip} port ${randInt(42000, 61000)} ssh2`, { pid: randInt(2000, 4900), prio: 4 });
         out.textContent = `root@${targetHost}: Permission denied (PermitRootLogin=${sshCfg.permitRoot}).`;
         return;
       }
@@ -140,6 +140,7 @@ function drawLaptop() {
       const cport = randInt(44000, 62000);
       const sshPid = spawnProc({ name: 'sshd', path: '/usr/sbin/sshd', cmd: `sshd: ${user}@pts/${(RT.sshSessions || []).length + 1}`, user, tty: `pts/${(RT.sshSessions || []).length + 1}`, kind: 'svc', mem: 11200 }).pid;
       addAuthLog('sshd', `Accepted ${method} for ${user} from ${LAPTOP.ip} port ${cport} ssh2`, { pid: sshPid });
+      addAuthLog('sshd', `pam_unix(sshd:session): session opened for user ${user}(uid=${userByName(user).uid}) by ${user}(uid=0)`, { pid: sshPid });
       addLoginRecord(true, user, `pts/${(RT.sshSessions || []).length + 1}`, LAPTOP.ip);
       LAP.sshSession = { user, ip: LAPTOP.ip, cport, port, pid: sshPid, tty: `pts/${(RT.sshSessions || []).length + 1}`, start: Date.now(), method };
       RT.sshSessions.push(LAP.sshSession);

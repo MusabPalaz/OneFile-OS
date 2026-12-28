@@ -57,6 +57,8 @@ function edgeUrl(input) {
   const s = String(input || '').trim();
   if (!s) return null;
   if (/^edge:\/\//i.test(s)) return EDGE_HOME;
+  if (/^[a-z]:[\\/]/i.test(s)) return 'file:///' + s.replace(/\\/g, '/');   // a file of this PC
+  if (/^file:\/\//i.test(s)) return s;
   if (/^https?:\/\//i.test(s)) return s;
   const hostCandidate = s.split(/[/:?]/)[0];
   if (!/\s/.test(s) && typeof isIntranetHost === 'function' && isIntranetHost(hostCandidate)) return 'http://' + s;
@@ -98,6 +100,7 @@ function openEdge(c) {
       view.appendChild(r.el);
       return;
     }
+    if (/^file:/i.test(u)) { filePage(u); return; }
     const q = /bing\.com\/search\?q=([^&]*)/.exec(u);
     win.setTitle((q ? decodeURIComponent(q[1].replace(/\+/g, ' ')) + ' - Search' : edgeHost(u)) + ' - Microsoft Edge');
     if (edgeBlocked(u)) {
@@ -108,6 +111,17 @@ function openEdge(c) {
     }
     // sandbox: the page can't navigate the lab itself away; links that open new windows go to the real browser
     view.appendChild(h('iframe', { src: u, sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox', referrerpolicy: 'no-referrer', title: 'web page' }));
+  }
+  // files of this PC: pictures, web pages (without scripts), text and folders
+  function filePage(u) {
+    const p = decodeURIComponent(u.replace(/^file:\/+/i, '')).replace(/\//g, '\\').replace(/^([a-z]:)$/i, '$1\\'), n = getNode(p), e = extOf(p);
+    win.setTitle((baseName(p) || p) + ' - Microsoft Edge');
+    if (!n || !canAccess(p, makeToken(c.user, c.elevated), A.R)) { view.appendChild(h('div', { class: 'eblock' }, icon('edge'), h('h2', null, n ? 'Your file couldn\u2019t be accessed' : 'Your file couldn\u2019t be found'), h('p', null, n ? 'You do not have permission to open this file.' : 'It may have been moved, edited, or deleted.'), h('p', { class: 'small muted' }, n ? 'ERR_ACCESS_DENIED' : 'ERR_FILE_NOT_FOUND'))); return; }
+    if (n.d) { view.appendChild(h('div', { class: 'efile' }, h('h2', null, `Index of ${canonical(p)}`), Object.values(n.c).sort((a, b) => !!b.d - !!a.d || a.n.localeCompare(b.n)).map(x => h('div', null, h('a', { onclick: () => nav('file:///' + joinPath(p, x.n).replace(/\\/g, '/')) }, x.n + (x.d ? '/' : '')))))); return; }
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].includes(e)) { view.appendChild(h('div', { class: 'eimg' }, h('img', { src: n.imgData || photosSampleAsset(p, n).url, alt: n.n }))); return; }
+    if (['html', 'htm'].includes(e)) { view.appendChild(h('iframe', { srcdoc: n.text || '', sandbox: '', title: n.n })); return; }
+    if (n.text != null) { view.appendChild(h('pre', { class: 'efile' }, n.text)); return; }
+    view.appendChild(h('div', { class: 'eblock' }, icon('edge'), h('h2', null, n.n), h('p', null, 'Edge can\u2019t show this type of file.')));
   }
   function homePage() {
     const s = h('input', { placeholder: 'Search the web (for example: what is svchost.exe)', spellcheck: 'false' });
