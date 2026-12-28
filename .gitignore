@@ -1,6 +1,4 @@
-# Local source/build workspace & temporary files (repository distributes standalone HTML only)
-src/
-build.js
+# Local test topologies & temporary build files
 *.pkt
 dist/.check.js
 *.tmp

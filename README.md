@@ -11,7 +11,7 @@ The OneFileOS project spans both **Windows-style** and **Linux** standalone sing
 ## Editions
 
 - **OneFileOS — Windows Lab** (`dist/Windows.html`): Full Windows 11-style desktop environment featuring PowerShell/CMD, Windows Terminal, Registry, Event Viewer, Sysmon, Sysinternals-style utilities, Packet Tracer-style network topology builder, and Wireshark-style packet analysis.
-- **OneFileOS — Linux Lab**: Companion standalone single-file Linux workstation edition for shell, networking, and system administration practice.
+- **OneFileOS — Linux Lab** (`dist/Linux-Lab.html`): Companion standalone single-file Ubuntu 24.04 LTS workstation edition for shell, networking, and system administration practice. See [`linux/README.md`](linux/README.md) for the student guide.
 
 ---
 
@@ -52,12 +52,31 @@ The OneFileOS project spans both **Windows-style** and **Linux** standalone sing
 
 ---
 
+## Building from Source
+
+Both editions are built with plain Node.js (no `npm install` or external dependencies required):
+
+```bash
+node windows/build.js   # -> dist/Windows.html
+node linux/build.js     # -> dist/Linux-Lab.html
+```
+
+---
+
 ## Repository Contents
 
 ```text
 .
 ├── dist/
-│   └── Windows.html          # Standalone single-file OneFileOS Windows Lab
+│   ├── Windows.html          # Standalone single-file OneFileOS Windows Lab
+│   └── Linux-Lab.html        # Standalone single-file OneFileOS Linux Lab
+├── windows/
+│   ├── build.js              # Builds dist/Windows.html
+│   └── src/                  # Windows Lab HTML/CSS/JS sources
+├── linux/
+│   ├── build.js              # Builds dist/Linux-Lab.html
+│   ├── README.md             # Linux Lab student guide (TR)
+│   └── src/                  # Linux Lab HTML/CSS/JS sources
 ├── LICENSE                   # MIT License
 └── README.md
 ```

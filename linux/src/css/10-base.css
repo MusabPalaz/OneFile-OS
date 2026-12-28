@@ -1,0 +1,324 @@
+/* Linux Lab — base: screen, desktop, GNOME top bar, Ubuntu dock, windows, controls */
+:root {
+  --accent: #e95420;
+  --accent-d: #c34113;
+  --accent-l: #fdece6;
+  --aubergine: #300a24;
+  --plum: #5e2750;
+  --topbar-h: 28px;
+  --dock-w: 56px;
+  --text: #1d1d1d;
+  --muted: #5c5c5c;
+  --faint: #888888;
+  --line: #dedede;
+  --line-d: #c7c7c7;
+  --bg: #f6f6f6;
+  --win: #ffffff;
+  --panel: #fafafa;
+  --hover: #f0f0f0;
+  --sel: #fbe3da;
+  --sel-line: #e95420;
+  --danger: #c01c28;
+  --ok: #26a269;
+  --warn: #cd9309;
+  --mono: "Ubuntu Mono", Consolas, "Liberation Mono", Menlo, Monaco, "Courier New", monospace;
+  --ui: Ubuntu, "Ubuntu Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+body { font: 13px/1.4 var(--ui); color: var(--text); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+input, textarea, select, button { font: inherit; color: inherit; }
+input, textarea, .selectable { user-select: text; -webkit-user-select: text; }
+#screen { position: fixed; inset: 0; overflow: hidden; background: #000; }
+.hidden { display: none !important; }
+svg.ic { width: 16px; height: 16px; flex: none; display: inline-block; vertical-align: middle; }
+
+/* ---------- Plymouth boot / power off / kernel panic ---------- */
+.boot { position: absolute; inset: 0; background: #0a0a0a; color: #f2f2f2; display: grid; place-items: center; z-index: 5000; }
+.boot-inner { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.boot .ulogo svg { width: 88px; height: 88px; }
+.boot .brand { font-size: 28px; font-weight: 500; letter-spacing: -.5px; }
+.boot .brand span { color: var(--accent); font-weight: 400; margin-left: 6px; font-size: 16px; }
+.boot .spin, .spin { width: 32px; height: 32px; border-radius: 50%; border: 3px solid rgba(255,255,255,.18); border-top-color: var(--accent); animation: spin .9s linear infinite; }
+.boot .msg { font-size: 17px; font-weight: 400; text-align: center; }
+.boot .sub { font-size: 13px; color: #aaa; text-align: center; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.poweroff { position: absolute; inset: 0; background: #0b090a; color: #e5e5e5; display: grid; place-items: center; z-index: 5000; text-align: center; padding: 20px; }
+.poweroff h2 { font-weight: 400; font-size: 22px; margin: 0 0 8px; }
+.poweroff p { margin: 0 0 22px; color: #9a9a9a; max-width: 440px; }
+.poweroff .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.pbtn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 8px; border: 1px solid #3c3c3c; background: #1e1e1e; color: #fff; cursor: pointer; font-size: 14px; }
+.pbtn:hover { background: #2c2c2c; }
+.pbtn.primary { background: var(--accent); border-color: var(--accent); }
+.pbtn.primary:hover { background: var(--accent-d); }
+
+.panic { position: absolute; inset: 0; background: #0f0b0d; color: #f2f2f2; z-index: 5500; padding: 48px 10%; font-family: var(--mono); overflow: auto; }
+.panic h1 { font-size: 22px; color: #ff6e6e; margin: 0 0 12px; }
+.panic pre { font-size: 13px; line-height: 1.5; white-space: pre-wrap; color: #d6d6d6; }
+
+/* ---------- Ubuntu 24.04 Noble Numbat gradient wallpaper ---------- */
+.wall {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(62% 72% at 78% 28%, rgba(233,84,32,.78), rgba(233,84,32,0) 68%),
+    radial-gradient(56% 62% at 24% 72%, rgba(119,33,111,.82), rgba(119,33,111,0) 70%),
+    radial-gradient(48% 48% at 50% 45%, rgba(174,66,44,.42), rgba(174,66,44,0) 70%),
+    linear-gradient(145deg, #2c001e 0%, #48133a 42%, #77216f 74%, #c34113 100%);
+}
+.wall::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(40% 45% at 62% 62%, rgba(255,180,120,.16), rgba(255,180,120,0) 72%);
+}
+
+/* ---------- GDM Lock / Login Screen ---------- */
+.lock { position: absolute; inset: 0; z-index: 4000; color: #fff; cursor: default; overflow: hidden; }
+.lock .clock { position: absolute; left: 0; right: 0; top: 15%; text-align: center; text-shadow: 0 2px 16px rgba(0,0,0,.35); transition: transform .32s ease, opacity .32s; }
+.lock .clock .t { font-size: 98px; font-weight: 300; line-height: 1; letter-spacing: -2px; }
+.lock .clock .d { font-size: 20px; margin-top: 10px; font-weight: 400; opacity: .95; }
+.lock .hint { position: absolute; bottom: 72px; left: 0; right: 0; text-align: center; font-size: 14px; opacity: .88; }
+.lock.up .clock { transform: translateY(-110%); opacity: 0; }
+.lock.up .hint { opacity: 0; }
+.lock .blur { position: absolute; inset: 0; backdrop-filter: blur(26px) brightness(.78); -webkit-backdrop-filter: blur(26px) brightness(.78); background: rgba(24,8,20,.45); opacity: 0; transition: opacity .28s; pointer-events: none; }
+.lock.up .blur { opacity: 1; }
+.signin { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.lock.up .signin { display: flex; }
+.gdm-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 34px; border-radius: 16px; background: rgba(30,24,28,.55); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 20px 60px rgba(0,0,0,.45); min-width: 340px; }
+.avatar { width: 88px; height: 88px; border-radius: 50%; background: rgba(233,84,32,.25); display: grid; place-items: center; border: 2px solid rgba(233,84,32,.7); color: #fff; }
+.avatar svg { width: 52%; height: 52%; }
+.avatar.sm { width: 32px; height: 32px; border-width: 1px; }
+.signin .uname { font-size: 24px; font-weight: 500; }
+.signin .pwrow { display: flex; width: 290px; height: 38px; border-radius: 8px; overflow: hidden; background: rgba(255,255,255,.94); border: 2px solid transparent; }
+.signin .pwrow:focus-within { border-color: var(--accent); }
+.signin .pwrow input { flex: 1; border: 0; outline: 0; padding: 0 12px; background: transparent; color: #1d1d1d; font-size: 14px; }
+.signin .pwrow button { width: 38px; border: 0; background: var(--accent); color: #fff; cursor: pointer; display: grid; place-items: center; }
+.signin .pwrow button:hover { background: var(--accent-d); }
+.signin .err { max-width: 300px; text-align: center; font-size: 13px; color: #ff8e8e; }
+.signin .okbtn { padding: 8px 32px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; cursor: pointer; font-weight: 500; }
+.signin .okbtn:hover { background: var(--accent-d); }
+.signin .small { font-size: 12px; opacity: .82; }
+.userlist { position: absolute; left: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 4px; }
+.userlist button { display: flex; align-items: center; gap: 10px; background: rgba(25,20,24,.45); border: 1px solid rgba(255,255,255,.1); color: #fff; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; text-align: left; min-width: 190px; }
+.userlist button:hover, .userlist button.on { background: rgba(233,84,32,.35); border-color: rgba(233,84,32,.7); }
+.lockicons { position: absolute; right: 24px; top: 14px; display: flex; gap: 6px; z-index: 2; }
+.lockicons button { height: 34px; padding: 0 10px; border-radius: 99px; border: 1px solid rgba(255,255,255,.12); background: rgba(20,20,20,.55); color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.lockicons button:hover { background: rgba(255,255,255,.18); }
+
+/* ---------- GNOME Top Bar ---------- */
+.topbar { position: absolute; left: 0; right: 0; top: 0; height: var(--topbar-h); z-index: 3200; background: #141414; color: #f2f2f2; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.tb-pill { height: 22px; padding: 0 10px; border-radius: 99px; border: 0; background: transparent; color: #f2f2f2; display: inline-flex; align-items: center; gap: 6px; cursor: default; font-size: 13px; font-weight: 500; }
+.tb-pill:hover, .tb-pill.on { background: rgba(255,255,255,.16); }
+.tb-center-clock { position: absolute; left: 50%; transform: translateX(-50%); }
+.tb-sys { display: flex; align-items: center; gap: 3px; }
+.tb-sys .tb-pill { padding: 0 8px; gap: 7px; }
+.tb-sys .tb-pill.usb-on { color: #ff8f66; }
+
+/* ---------- Ubuntu Left Dock ---------- */
+.dock { position: absolute; left: 0; top: var(--topbar-h); bottom: 0; width: var(--dock-w); z-index: 3100; background: rgba(20,16,20,.84); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-right: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; align-items: center; padding: 6px 0; gap: 4px; }
+.dock-list { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; overflow-y: auto; width: 100%; }
+.dock-btn { position: relative; width: 42px; height: 42px; border-radius: 10px; border: 0; background: transparent; display: grid; place-items: center; cursor: default; flex: none; }
+.dock-btn:hover { background: rgba(255,255,255,.14); }
+.dock-btn.active { background: rgba(255,255,255,.2); }
+.dock-btn.open::before { content: ""; position: absolute; left: -3px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--accent); }
+.dock-btn.active::before { height: 18px; margin-top: -9px; border-radius: 3px; }
+.dock-btn svg { width: 26px; height: 26px; }
+.dock-sep { width: 28px; height: 1px; background: rgba(255,255,255,.14); margin: 2px 0; }
+.dock-apps { margin-top: auto; width: 42px; height: 42px; border-radius: 10px; border: 0; background: transparent; color: #f2f2f2; display: grid; place-items: center; cursor: default; }
+.dock-apps:hover { background: rgba(255,255,255,.16); }
+.dock-apps svg { width: 22px; height: 22px; }
+
+/* ---------- Desktop & Icons ---------- */
+.desktop { position: absolute; inset: 0; }
+.dicons { position: absolute; top: calc(var(--topbar-h) + 10px); left: calc(var(--dock-w) + 10px); right: 10px; bottom: 10px; outline: none; }
+.dicon { position: absolute; width: 84px; padding: 6px 4px; border-radius: 8px; border: 1px solid transparent; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #fff; text-align: center; font-size: 12px; text-shadow: 0 1px 3px rgba(0,0,0,.75); cursor: default; word-break: break-word; user-select: none; touch-action: none; }
+.dicon svg { width: 38px; height: 38px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.35)); pointer-events: none; }
+.dicon:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.18); }
+.dicon.sel { background: rgba(233,84,32,.34); border-color: rgba(233,84,32,.78); z-index: 2; }
+.dicon .nm { line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; pointer-events: none; }
+.dicon.sel .nm { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+.dicon.dragging { opacity: .42; }
+.dicon.drop-over { background: rgba(233,84,32,.48); border-color: #ff9c76; box-shadow: 0 0 0 1px rgba(255,156,118,.65); z-index: 3; }
+.dicon input { width: 78px; font-size: 12px; text-align: center; color: #000; border-radius: 4px; border: 1px solid var(--accent); }
+.desk-lasso { position: absolute; z-index: 50; background: rgba(233,84,32,.22); border: 1px solid rgba(233,84,32,.9); pointer-events: none; }
+.desk-drag-ghost { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 9200; }
+.desk-drag-ghost .dicon { position: fixed; pointer-events: none; opacity: .82; background: rgba(233,84,32,.28); border-color: rgba(233,84,32,.68); }
+.desk-drag-badge { position: fixed; pointer-events: none; z-index: 9201; background: rgba(24,20,24,.92); color: #fff; font-size: 11.5px; padding: 3px 9px; border-radius: 6px; border: 1px solid rgba(255,255,255,.2); box-shadow: 0 4px 14px rgba(0,0,0,.35); white-space: nowrap; }
+.lv.drop-over, .naut-content.drop-over .lv { background: #fff5f0; outline: 2px dashed var(--accent); outline-offset: -3px; }
+.lv tbody tr.drop-over, .naut-side .si.drop-over { background: #fcd8c9 !important; outline: 1px solid var(--accent); }
+
+/* ---------- Activities / App Launcher Overlay ---------- */
+.activities { position: absolute; inset: var(--topbar-h) 0 0 var(--dock-w); z-index: 3300; background: rgba(22,16,22,.86); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px); color: #fff; display: flex; flex-direction: column; align-items: center; padding: 26px 32px; gap: 20px; overflow-y: auto; }
+.act-search { width: 380px; max-width: 90%; height: 40px; border-radius: 99px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+.act-search:focus-within { border-color: var(--accent); background: rgba(255,255,255,.16); }
+.act-search input { flex: 1; background: transparent; border: 0; outline: 0; color: #fff; font-size: 14px; }
+.act-search input::placeholder { color: rgba(255,255,255,.65); }
+.act-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; width: 780px; max-width: 100%; }
+.act-app { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 12px; cursor: default; text-align: center; font-size: 12px; }
+.act-app:hover { background: rgba(255,255,255,.14); }
+.act-app svg { width: 42px; height: 42px; }
+.act-app small { display: block; color: rgba(255,255,255,.65); font-size: 11px; margin-top: 2px; }
+.act-wins { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; width: 880px; max-width: 100%; }
+.act-win { width: 220px; border-radius: 10px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); overflow: hidden; cursor: default; }
+.act-win:hover { border-color: var(--accent); background: rgba(255,255,255,.16); }
+.act-win .cap { display: flex; align-items: center; gap: 7px; padding: 8px 10px; font-size: 12px; background: rgba(0,0,0,.25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act-win .pv { height: 92px; display: grid; place-items: center; }
+.act-win .pv svg { width: 40px; height: 40px; }
+
+/* ---------- Popovers / Flyouts ---------- */
+.flyout { position: absolute; top: calc(var(--topbar-h) + 6px); z-index: 3500; background: #262626; color: #f2f2f2; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; box-shadow: 0 14px 36px rgba(0,0,0,.45); padding: 14px; }
+.qpanel { right: 8px; width: 320px; }
+.qpanel h4 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: #ccc; }
+.qcard { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(255,255,255,.07); border-radius: 10px; margin-bottom: 8px; }
+.qcard svg { width: 22px; height: 22px; }
+.qcard .grow b { display: block; font-size: 13px; }
+.qcard .grow small { display: block; color: #bbb; font-size: 11px; }
+.qbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.qbtn { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 10px; border: 0; background: rgba(255,255,255,.09); color: #f2f2f2; cursor: pointer; font-size: 12px; font-weight: 500; text-align: left; }
+.qbtn:hover { background: rgba(255,255,255,.18); }
+.qbtn.on { background: var(--accent); color: #fff; }
+.calendar { left: 50%; transform: translateX(-50%); width: 300px; }
+.calendar .big { font-size: 16px; font-weight: 600; margin-bottom: 2px; }
+.calendar table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; text-align: center; }
+.calendar th { color: #aaa; font-weight: 500; padding: 4px 0; }
+.calendar td { padding: 4px; border-radius: 99px; }
+.calendar td.today span { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 600; }
+.calendar td.out { color: #666; }
+
+/* ---------- Windows (GNOME / Yaru CSD style) ---------- */
+.winlayer { position: absolute; inset: var(--topbar-h) 0 0 var(--dock-w); pointer-events: none; }
+.win { position: absolute; display: flex; flex-direction: column; background: var(--win); border: 1px solid rgba(0,0,0,.22); border-radius: 10px; box-shadow: 0 12px 34px rgba(0,0,0,.32); overflow: hidden; min-width: 280px; min-height: 180px; pointer-events: auto; }
+.win.inactive { box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.win.max { border-radius: 0; border: 0; }
+.win.min { display: none; }
+.win.dark { background: #1e1e1e; color: #e8e8e8; border-color: #3a3a3a; }
+.win.dialog { box-shadow: 0 16px 40px rgba(0,0,0,.38); }
+.tbar { height: 38px; flex: none; display: flex; align-items: center; padding: 0 8px 0 12px; background: #ebebeb; border-bottom: 1px solid var(--line); gap: 6px; cursor: default; }
+.win.inactive .tbar { background: #f5f5f5; color: var(--muted); }
+.win.dark .tbar { background: #2c2c2c; border-bottom-color: #3d3d3d; color: #f2f2f2; }
+.tbar .ti { flex: 1; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; overflow: hidden; white-space: nowrap; }
+.tbar .ti span { overflow: hidden; text-overflow: ellipsis; }
+.tbar .ti svg { width: 16px; height: 16px; }
+.wb { width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0,0,0,.07); color: inherit; display: grid; place-items: center; cursor: default; padding: 0; }
+.wb:hover { background: rgba(0,0,0,.15); }
+.win.dark .wb { background: rgba(255,255,255,.1); }
+.win.dark .wb:hover { background: rgba(255,255,255,.2); }
+.wb.close:hover { background: var(--accent); color: #fff; }
+.wb svg { width: 11px; height: 11px; }
+.wbody { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; overflow: hidden; }
+.modal-cover { position: absolute; inset: 0; background: rgba(0,0,0,.18); z-index: 50; display: none; }
+.rs { position: absolute; z-index: 10; }
+.rs.n { top: -3px; left: 6px; right: 6px; height: 6px; cursor: ns-resize; }
+.rs.s { bottom: -3px; left: 6px; right: 6px; height: 6px; cursor: ns-resize; }
+.rs.e { right: -3px; top: 6px; bottom: 6px; width: 6px; cursor: ew-resize; }
+.rs.w { left: -3px; top: 6px; bottom: 6px; width: 6px; cursor: ew-resize; }
+.rs.ne { top: -3px; right: -3px; width: 10px; height: 10px; cursor: nesw-resize; }
+.rs.nw { top: -3px; left: -3px; width: 10px; height: 10px; cursor: nwse-resize; }
+.rs.se { bottom: -3px; right: -3px; width: 10px; height: 10px; cursor: nwse-resize; }
+.rs.sw { bottom: -3px; left: -3px; width: 10px; height: 10px; cursor: nesw-resize; }
+body.wm-drag iframe { pointer-events: none; }
+
+.win.has-tfz .tbar .ti { flex: 0 1 auto; max-width: 55%; }
+.win.has-tfz .tbar .tfz-sp { flex: 1; min-width: 10px; }
+.term-fz { display: inline-flex; align-items: center; gap: 2px; margin-left: 10px; padding: 2px 5px; border-radius: 6px; background: rgba(0,0,0,.06); border: 1px solid rgba(0,0,0,.1); flex: none; }
+.win.dark .term-fz { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.14); }
+.term-fz .tfz-btn { width: 22px; height: 20px; border: 0; border-radius: 4px; background: transparent; color: inherit; font-size: 14px; font-weight: 600; line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.term-fz .tfz-btn:hover:not(:disabled) { background: rgba(0,0,0,.1); }
+.win.dark .term-fz .tfz-btn:hover:not(:disabled) { background: rgba(255,255,255,.16); }
+.term-fz .tfz-btn:disabled { opacity: .35; cursor: default; }
+.term-fz .tfz-val { min-width: 34px; height: 20px; border: 0; border-radius: 4px; background: transparent; color: inherit; font-size: 11px; font-family: var(--mono); opacity: .88; cursor: pointer; padding: 0 4px; }
+.term-fz .tfz-val:hover { background: rgba(0,0,0,.08); opacity: 1; }
+.win.dark .term-fz .tfz-val:hover { background: rgba(255,255,255,.14); }
+
+/* ---------- Menus & Menubars ---------- */
+.menu { position: absolute; z-index: 6000; min-width: 196px; max-height: calc(100% - 40px); overflow-y: auto; box-sizing: border-box; background: #ffffff; color: #1d1d1d; border: 1px solid rgba(0,0,0,.15); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.22); padding: 5px; font-size: 13px; }
+.mi { display: flex; align-items: center; gap: 9px; padding: 6px 10px; border-radius: 6px; cursor: default; white-space: nowrap; }
+.mi:hover:not(.dis) { background: var(--accent-l); color: var(--text); }
+.mi.dis { color: var(--faint); }
+.mi.bold { font-weight: 600; }
+.mi .chk { width: 16px; text-align: center; font-weight: 700; color: var(--accent); }
+.mi .sp { width: 16px; }
+.mi .arr { margin-left: auto; color: var(--muted); }
+.mi .kb { margin-left: auto; color: var(--faint); font-size: 11px; padding-left: 14px; }
+.sepr { height: 1px; background: var(--line); margin: 4px 6px; }
+.menubar { display: flex; align-items: center; gap: 2px; padding: 2px 8px; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
+.menubar .mb { padding: 3px 9px; border-radius: 5px; cursor: default; font-size: 12.5px; }
+.menubar .mb:hover, .menubar .mb.on { background: var(--hover); }
+
+/* ---------- Trees, ListViews, Tabs, Forms ---------- */
+.tree { flex: 1; overflow: auto; padding: 4px; background: var(--win); outline: none; }
+.tn { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; cursor: default; white-space: nowrap; }
+.tn:hover { background: var(--hover); }
+.tn.sel { background: var(--sel); font-weight: 500; }
+.tn .tw { width: 14px; height: 14px; display: grid; place-items: center; transition: transform .12s; }
+.tn.open .tw svg { transform: rotate(90deg); }
+.tn .tw svg { width: 10px; height: 10px; color: var(--muted); }
+
+.lv { flex: 1; overflow: auto; background: var(--win); outline: none; position: relative; }
+.lv table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.lv thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 6px 8px; text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }
+.lv thead th.r, .lv tbody td.r { text-align: right; }
+.lv thead th .sa { margin-left: 4px; font-size: 10px; }
+.lv tbody td { padding: 5px 8px; border-bottom: 1px solid #f2f2f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
+.lv tbody td .cell { display: flex; align-items: center; gap: 7px; overflow: hidden; }
+.lv tbody td .cell span { overflow: hidden; text-overflow: ellipsis; }
+.lv tbody tr:hover { background: var(--hover); }
+.lv tbody tr.sel { background: var(--sel); }
+.lv .empty { padding: 36px; text-align: center; color: var(--muted); }
+
+.tabs { display: flex; gap: 4px; padding: 6px 12px 0; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
+.tab { padding: 7px 14px; border-radius: 8px 8px 0 0; cursor: default; font-size: 13px; color: var(--muted); border: 1px solid transparent; border-bottom: 0; margin-bottom: -1px; }
+.tab:hover { color: var(--text); background: var(--hover); }
+.tab.on { background: var(--win); color: var(--text); font-weight: 600; border-color: var(--line); border-bottom: 1px solid var(--win); }
+.tabpage { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; background: var(--win); }
+
+.btn { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line-d); background: #fff; color: var(--text); cursor: pointer; font-size: 13px; font-weight: 500; }
+.btn:hover:not(:disabled) { background: var(--hover); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: var(--accent-d); }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.sm { padding: 3px 9px; font-size: 12px; }
+.toggle { width: 42px; height: 22px; border-radius: 99px; border: 0; background: #c5c5c5; position: relative; cursor: pointer; flex: none; transition: background .15s; }
+.toggle::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s; }
+.toggle.on { background: var(--accent); }
+.toggle.on::after { transform: translateX(20px); }
+input[type=text], input[type=password], input:not([type]), select, textarea { border: 1px solid var(--line-d); border-radius: 6px; padding: 5px 8px; background: #fff; color: var(--text); }
+input:focus, select:focus, textarea:focus { outline: 2px solid rgba(233,84,32,.35); border-color: var(--accent); }
+
+.dlg { flex: 1; display: flex; flex-direction: column; padding: 16px; gap: 12px; }
+.dlg .msg { display: flex; gap: 14px; align-items: flex-start; }
+.dlg .msg svg { width: 32px; height: 32px; flex: none; }
+.dlg .msg .tx { white-space: pre-wrap; user-select: text; line-height: 1.45; }
+.dlg .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; }
+.dlg .row { display: flex; align-items: center; gap: 8px; }
+.dlg .ck { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; align-items: baseline; }
+.kv > :nth-child(odd) { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.small { font-size: 12px; }
+.muted { color: var(--muted); }
+.grow { flex: 1; min-width: 0; }
+.row { display: flex; align-items: center; gap: 8px; }
+.mono { font-family: var(--mono); }
+.lnk { color: var(--accent); cursor: pointer; text-decoration: underline; }
+
+/* ---------- pkexec Authentication Dialog ---------- */
+.pkexec-cover { position: absolute; inset: 0; background: rgba(0,0,0,.55); z-index: 4500; display: grid; place-items: center; }
+.pkexec { width: 430px; max-width: 94%; background: #fff; border-radius: 12px; box-shadow: 0 20px 55px rgba(0,0,0,.5); overflow: hidden; border: 1px solid rgba(0,0,0,.2); }
+.pkexec .top { padding: 18px 20px 14px; display: flex; gap: 14px; align-items: flex-start; border-bottom: 1px solid var(--line); }
+.pkexec .top svg { width: 36px; height: 36px; flex: none; }
+.pkexec .top h3 { margin: 0 0 4px; font-size: 15px; }
+.pkexec .top p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.pkexec .body { padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.pkexec .acct { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.pkexec .err { color: var(--danger); font-size: 12px; min-height: 16px; }
+.pkexec .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+/* ---------- GNOME Notification Toasts ---------- */
+.toast { position: fixed; top: calc(var(--topbar-h) + 10px); left: 50%; transform: translateX(-50%); z-index: 4200; width: 390px; max-width: 92vw; background: #262626; color: #f4f4f4; border: 1px solid rgba(255,255,255,.14); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.42); padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.toast > svg { width: 26px; height: 26px; flex: none; }
+.toast .app { font-size: 11px; color: #bbb; display: flex; align-items: center; gap: 5px; margin-bottom: 2px; }
+.toast .app svg { width: 12px; height: 12px; }
+.toast .x { background: none; border: 0; color: #aaa; cursor: pointer; font-size: 14px; padding: 0 4px; }
+.toast .x:hover { color: #fff; }
+.toast .opts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
